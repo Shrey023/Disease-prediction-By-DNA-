@@ -1,0 +1,45 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    environment:
+      GENOMEAI_JOB_TTL_SECONDS: ${GENOMEAI_JOB_TTL_SECONDS:-3600}
+      GENOMEAI_JOB_WORKERS: ${GENOMEAI_JOB_WORKERS:-2}
+      GENOMEAI_JOB_TEMP_DIR: /tmp/genomeai-jobs
+      ANNOTATION_DB_GRCh37: /data/annotations/GRCh37/annotations.parquet
+      ANNOTATION_DB_GRCh38: /data/annotations/GRCh38/annotations.parquet
+      ML_LOOKUP_DB_GRCh38: /data/annotations/GRCh38/annotations.parquet.ml.sqlite
+      ML_LOOKUP_DB_GRCh37: /data/annotations/GRCh37/annotations.parquet.ml.sqlite
+      GRCh37_REFERENCE_FASTA: /data/references/GRCh37.fa
+      GRCh38_REFERENCE_FASTA: /data/references/GRCh38.fa
+      ML_MODEL_GRCh38: /data/models/GRCh38
+      VEP_COMMAND_JSON: "${VEP_COMMAND_JSON:-}"
+    volumes:
+      - ${GENOMEAI_DATA_DIR:-./data}:/data:ro
+      - ${VEP_INSTALL_DIR:-./data/vep-install}:/opt/ensembl-vep:ro
+      - ${VEP_CACHE_DIR:-./data/vep-cache}:/home/genomeai/.vep:ro
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)",
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      GENOMEAI_API_URL: http://api:8000
+      NODE_ENV: production
+    ports:
+      - "3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy

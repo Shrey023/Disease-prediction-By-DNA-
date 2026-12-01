@@ -1,0 +1,7 @@
+##fileformat=VCFv4.2
+##reference=GRCh38
+##INFO=<ID=AF,Number=A,Type=Float,Description="Allele frequency, per ALT allele">
+##FILTER=<ID=q10,Description="Quality below 10">
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	SAMPLE_PHASED	SAMPLE_MISSING
+chr17	43000000	.	A	G,T	.	q10	AF=0.1,0.2;DB	GT	1|2	./.

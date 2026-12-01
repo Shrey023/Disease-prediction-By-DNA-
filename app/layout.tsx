@@ -1,7 +1,6 @@
 import type React from "react"
 import type { Metadata } from "next"
 import { Inter } from "next/font/google"
-import { Analytics } from "@vercel/analytics/next"
 import { Suspense } from "react"
 import "./globals.css"
 
@@ -11,10 +10,9 @@ const inter = Inter({
 })
 
 export const metadata: Metadata = {
-  title: "GenomeAI - DNA Variant Analysis",
+  title: "GenomeAI — Research and Education Prototype",
   description:
-    "Advanced machine learning platform for detecting genetic variants and disease markers from DNA sequencing data",
-  generator: "v0.app",
+    "Research and education prototype for local VCF annotation. Not for clinical use; not a diagnostic or medical advice tool.",
 }
 
 export default function RootLayout({
@@ -26,7 +24,6 @@ export default function RootLayout({
     <html lang="en" className="dark" suppressHydrationWarning>
       <body className={`font-sans ${inter.variable} antialiased`}>
         <Suspense fallback={null}>{children}</Suspense>
-        <Analytics />
       </body>
     </html>
   )

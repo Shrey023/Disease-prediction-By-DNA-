@@ -25,3 +25,26 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Local genomic data and indexes
+/data/raw/
+/data/references/
+/data/annotations/
+/data/models/
+/data/derived/
+/data/experiments/
+*.fai
+*.gzi
+*.joblib
+
+# Python test/runtime caches
+__pycache__/
+.pytest_cache/
+.hypothesis/
+.coverage
+/coverage/
+/coverage.xml
+
+# Playwright artifacts
+/test-results/
+/playwright-report/

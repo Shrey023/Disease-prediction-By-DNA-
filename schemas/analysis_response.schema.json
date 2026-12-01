@@ -1,0 +1,366 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AnalysisResponse",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/AnnotationAnalysisSuccess"
+    },
+    {
+      "$ref": "#/$defs/DemoAnalysisSuccess"
+    },
+    {
+      "$ref": "#/$defs/AnalysisError"
+    }
+  ],
+  "$defs": {
+    "GenomeBuild": {
+      "type": "string",
+      "enum": ["GRCh37", "GRCh38"]
+    },
+    "DemoVariant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "variant",
+        "chromosome",
+        "position",
+        "gene",
+        "pathogenicity_score",
+        "disease",
+        "confidence",
+        "risk_level",
+        "description",
+        "recommendations",
+        "is_known_pathogenic"
+      ],
+      "properties": {
+        "id": { "type": "string" },
+        "variant": { "type": "string" },
+        "chromosome": { "type": "string" },
+        "position": { "type": "integer", "minimum": 0 },
+        "gene": { "type": "string" },
+        "pathogenicity_score": { "type": "number", "minimum": 0, "maximum": 1 },
+        "disease": { "type": "string" },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+        "risk_level": { "type": "string", "enum": ["high", "medium", "low"] },
+        "description": { "type": "string" },
+        "recommendations": { "type": "array", "items": { "type": "string" } },
+        "is_known_pathogenic": { "type": "boolean" }
+      }
+    },
+    "DemoAnalysisSuccess": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "analysis_mode",
+        "pathogenic_variants",
+        "total_variants_analyzed",
+        "analysis_summary"
+      ],
+      "properties": {
+        "analysis_mode": {
+          "type": "string",
+          "enum": ["python_ml_demo", "heuristic_fallback"]
+        },
+        "pathogenic_variants": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/DemoVariant" }
+        },
+        "total_variants_analyzed": { "type": "integer", "minimum": 0 },
+        "analysis_summary": { "type": "string" }
+      }
+    },
+    "SampleGenotype": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sample_id", "raw_gt", "allele_indices", "phased", "alt_dosage"],
+      "properties": {
+        "sample_id": { "type": "string" },
+        "raw_gt": { "type": ["string", "null"] },
+        "allele_indices": {
+          "type": "array",
+          "items": { "type": ["integer", "null"], "minimum": 0 }
+        },
+        "phased": { "type": ["boolean", "null"] },
+        "alt_dosage": { "type": ["integer", "null"], "minimum": 0 }
+      }
+    },
+    "ClinVarEvidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_name",
+        "record_id",
+        "database_version",
+        "clinical_significance_reported",
+        "review_status",
+        "explanation",
+        "conflicting"
+      ],
+      "properties": {
+        "source_name": { "const": "ClinVar" },
+        "record_id": { "type": "string" },
+        "database_version": { "type": "string" },
+        "clinical_significance_reported": { "type": ["string", "null"] },
+        "review_status": { "type": ["string", "null"] },
+        "explanation": { "type": "string" },
+        "conflicting": { "type": "boolean" }
+      }
+    },
+    "GnomadEvidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_name",
+        "record_id",
+        "database_version",
+        "allele_frequency",
+        "explanation"
+      ],
+      "properties": {
+        "source_name": { "const": "gnomAD" },
+        "record_id": { "type": "string" },
+        "database_version": { "type": "string" },
+        "allele_frequency": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+        "explanation": { "type": "string" }
+      }
+    },
+    "MLFeatureContribution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["feature_name", "contribution", "direction"],
+      "properties": {
+        "feature_name": { "type": "string" },
+        "contribution": { "type": "number" },
+        "direction": {
+          "type": "string",
+          "enum": ["toward_pathogenic_class", "toward_benign_class", "neutral"]
+        }
+      }
+    },
+    "ScoredMLAssessment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "model_version",
+        "data_manifest_sha256",
+        "pathogenic_probability",
+        "feature_contributions",
+        "explanation"
+      ],
+      "properties": {
+        "status": { "const": "scored" },
+        "model_version": { "type": "string" },
+        "data_manifest_sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "pathogenic_probability": { "type": "number", "minimum": 0, "maximum": 1 },
+        "feature_contributions": {
+          "type": "array",
+          "maxItems": 8,
+          "items": { "$ref": "#/$defs/MLFeatureContribution" }
+        },
+        "explanation": { "type": "string" }
+      }
+    },
+    "UnscoredMLAssessment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "reason"],
+      "properties": {
+        "status": { "const": "not_scored" },
+        "reason": { "type": "string" }
+      }
+    },
+    "MLAssessment": {
+      "oneOf": [
+        { "$ref": "#/$defs/ScoredMLAssessment" },
+        { "$ref": "#/$defs/UnscoredMLAssessment" }
+      ]
+    },
+    "AnnotationEvidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["clinvar", "gnomad"],
+      "properties": {
+        "clinvar": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/ClinVarEvidence" }
+        },
+        "gnomad": {
+          "oneOf": [
+            { "$ref": "#/$defs/GnomadEvidence" },
+            { "type": "null" }
+          ]
+        }
+      }
+    },
+    "VariantBase": {
+      "type": "object",
+      "required": [
+        "variant_id",
+        "chromosome",
+        "position",
+        "ref",
+        "alt",
+        "filters",
+        "genotypes",
+        "match_status"
+      ],
+      "properties": {
+        "variant_id": { "type": "string" },
+        "chromosome": { "type": "string" },
+        "position": { "type": "integer", "minimum": 1 },
+        "ref": { "type": "string", "minLength": 1 },
+        "alt": { "type": "string", "minLength": 1 },
+        "filters": { "type": "array", "items": { "type": "string" } },
+        "genotypes": { "type": "array", "items": { "$ref": "#/$defs/SampleGenotype" } },
+        "match_status": {
+          "type": "string",
+          "enum": ["matched", "not_in_local_annotation_set"]
+        }
+      }
+    },
+    "MatchedVariant": {
+      "allOf": [
+        { "$ref": "#/$defs/VariantBase" },
+        {
+          "type": "object",
+          "required": ["evidence", "ml_assessment"],
+          "properties": {
+            "match_status": { "const": "matched" },
+            "evidence": { "$ref": "#/$defs/AnnotationEvidence" },
+            "ml_assessment": { "type": "null" }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "UnmatchedVariant": {
+      "allOf": [
+        { "$ref": "#/$defs/VariantBase" },
+        {
+          "type": "object",
+          "required": ["evidence", "ml_assessment"],
+          "properties": {
+            "match_status": { "const": "not_in_local_annotation_set" },
+            "evidence": { "type": "null" },
+            "ml_assessment": {
+              "oneOf": [
+                { "$ref": "#/$defs/MLAssessment" },
+                { "type": "null" }
+              ]
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "AnnotationVariant": {
+      "oneOf": [
+        { "$ref": "#/$defs/MatchedVariant" },
+        { "$ref": "#/$defs/UnmatchedVariant" }
+      ]
+    },
+    "AnnotationAnalysisSuccess": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "analysis_mode",
+        "reference_build",
+        "warnings",
+        "variants",
+        "total_variants_analyzed",
+        "analysis_summary"
+      ],
+      "properties": {
+        "analysis_mode": { "const": "annotation_database" },
+        "reference_build": { "$ref": "#/$defs/GenomeBuild" },
+        "warnings": { "type": "array", "items": { "type": "string" } },
+        "variants": { "type": "array", "items": { "$ref": "#/$defs/AnnotationVariant" } },
+        "total_variants_analyzed": { "type": "integer", "minimum": 0 },
+        "analysis_summary": { "type": "string" }
+      }
+    },
+    "AnalysisErrorCode": {
+      "type": "string",
+      "enum": [
+        "FILE_TOO_LARGE",
+        "UNSUPPORTED_TYPE",
+        "EMPTY_FILE",
+        "MALFORMED_VCF",
+        "PYTHON_FAILED",
+        "MISSING_FILE",
+        "INVALID_REQUEST",
+        "INVALID_GENOME_BUILD",
+        "ANNOTATION_DATABASE_UNAVAILABLE",
+        "REFERENCE_DATA_MISSING",
+        "REFERENCE_ALLELE_MISMATCH",
+        "RATE_LIMITED"
+      ]
+    },
+    "JobState": {
+      "type": "string",
+      "enum": ["queued", "running", "completed", "failed"]
+    },
+    "JobStage": {
+      "type": "string",
+      "enum": [
+        "validating",
+        "parsing",
+        "normalizing",
+        "annotating",
+        "scoring",
+        "completed",
+        "failed"
+      ]
+    },
+    "JobAccepted": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["job_id", "access_token", "state", "status_url", "result_url"],
+      "properties": {
+        "job_id": { "type": "string", "pattern": "^[a-f0-9-]{36}$" },
+        "access_token": { "type": "string", "pattern": "^[A-Za-z0-9_-]{43}$" },
+        "state": { "const": "queued" },
+        "status_url": { "type": "string" },
+        "result_url": { "type": "string" }
+      }
+    },
+    "JobStatus": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["job_id", "state", "stage", "processed_variants", "error_code"],
+      "properties": {
+        "job_id": { "type": "string", "pattern": "^[a-f0-9-]{36}$" },
+        "state": { "$ref": "#/$defs/JobState" },
+        "stage": { "$ref": "#/$defs/JobStage" },
+        "processed_variants": { "type": "integer", "minimum": 0 },
+        "error_code": {
+          "oneOf": [
+            { "$ref": "#/$defs/AnalysisErrorCode" },
+            { "type": "null" }
+          ]
+        }
+      }
+    },
+    "HealthResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status"],
+      "properties": {
+        "status": { "const": "ok" }
+      }
+    },
+    "AnalysisError": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["error_code", "message"],
+      "properties": {
+        "error_code": { "$ref": "#/$defs/AnalysisErrorCode" },
+        "message": { "type": "string" }
+      }
+    }
+  }
+}

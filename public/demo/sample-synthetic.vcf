@@ -1,0 +1,10 @@
+##fileformat=VCFv4.2
+##reference=GRCh38
+##source=GenomeAI-synthetic-demo
+##contig=<ID=1,length=248956422>
+##contig=<ID=7,length=159345973>
+##contig=<ID=17,length=83257441>
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	SYNTHETIC_SAMPLE
+1	10001	SYNTHETIC_1	A	G	.	PASS	.	GT	0/1
+7	20002	SYNTHETIC_2	C	T	.	PASS	.	GT	1|0
+17	30003	SYNTHETIC_3	G	A	.	PASS	.	GT	./.

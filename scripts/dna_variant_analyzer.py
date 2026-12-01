@@ -1,15 +1,24 @@
-import pandas as pd
+"""Legacy synthetic ML demonstration only; the API uses vcf_annotation_analyzer.py."""
+
 import numpy as np
 from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier
 from sklearn.model_selection import train_test_split
-from sklearn.preprocessing import StandardScaler, LabelEncoder
-from sklearn.metrics import classification_report, accuracy_score
-import joblib
+from sklearn.preprocessing import StandardScaler
+from sklearn.metrics import accuracy_score
 import re
 import json
 import sys
-from typing import Dict, List, Tuple, Anya
+from pathlib import Path
+from typing import Any, Dict, List
 import warnings
+import argparse
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from scripts.analysis_contract import (
+    DemoAnalysisSuccess as AnalysisSuccess,
+    DemoVariant as AnalysisVariant,
+    validate_analysis_response,
+)
+
 warnings.filterwarnings('ignore')
 
 class DNAVariantAnalyzer:
@@ -20,7 +29,7 @@ class DNAVariantAnalyzer:
         self.label_encoders = {}
         self.feature_names = []
         
-        self.known_pathogenic_variants = {
+        self.DEMO_ONLY_KNOWN_VARIANTS = {
             # BRCA1 pathogenic variants (chromosome 17) - Hereditary Breast/Ovarian Cancer
             "17:41197694": {"gene": "BRCA1", "condition": "Hereditary Breast and Ovarian Cancer", "pathogenicity": 0.95},
             "17:41215349": {"gene": "BRCA1", "condition": "Hereditary Breast and Ovarian Cancer", "pathogenicity": 0.92},
@@ -477,7 +486,7 @@ class DNAVariantAnalyzer:
     def extract_variant_features(self, variant_data: str) -> List[Dict[str, Any]]:
         """Extract features from variant data (VCF, FASTA, or raw sequence)"""
         file_format = self.detect_file_format(variant_data)
-        print(f"[v0] Detected file format: {file_format}")
+        print(f"[v0] Detected file format: {file_format}", file=sys.stderr)
         
         if file_format == 'VCF':
             return self._parse_vcf_format(variant_data)
@@ -486,7 +495,7 @@ class DNAVariantAnalyzer:
         elif file_format == 'RAW_DNA':
             return [self._analyze_raw_sequence(variant_data.replace(' ', '').replace('\n', '').replace('\t', ''))]
         else:
-            print(f"[v0] Warning: Unknown file format, treating as raw DNA sequence")
+            print("[v0] Warning: Unknown file format, treating as raw DNA sequence", file=sys.stderr)
             return [self._analyze_raw_sequence(variant_data)]
     
     def _parse_vcf_format(self, variant_data: str) -> List[Dict[str, Any]]:
@@ -510,8 +519,8 @@ class DNAVariantAnalyzer:
                 variant_features = self._calculate_variant_features(chrom, pos, ref, alt, qual, info)
                 
                 variant_key = f"{self._encode_chromosome(chrom)}:{pos}"
-                if variant_key in self.known_pathogenic_variants:
-                    known_info = self.known_pathogenic_variants[variant_key]
+                if variant_key in self.DEMO_ONLY_KNOWN_VARIANTS:
+                    known_info = self.DEMO_ONLY_KNOWN_VARIANTS[variant_key]
                     variant_features.update({
                         'known_pathogenic': True,
                         'gene_name': known_info['gene'],
@@ -725,7 +734,7 @@ class DNAVariantAnalyzer:
     
     def train_models(self):
         """Train ML models with synthetic genomics data"""
-        print("[v0] Training pathogenicity prediction model...")
+        print("[v0] Training pathogenicity prediction model...", file=sys.stderr)
         
         # Generate synthetic training data based on real genomics patterns
         n_samples = 10000
@@ -812,7 +821,7 @@ class DNAVariantAnalyzer:
         
         # Evaluate pathogenicity model
         y_pred = self.pathogenicity_model.predict(X_test)
-        print(f"[v0] Pathogenicity model accuracy: {accuracy_score(y_test, y_pred):.3f}")
+        print(f"[v0] Pathogenicity model accuracy: {accuracy_score(y_test, y_pred):.3f}", file=sys.stderr)
         
         # Train disease classifier
         X_train_disease, X_test_disease, y_train_disease, y_test_disease = train_test_split(
@@ -824,9 +833,9 @@ class DNAVariantAnalyzer:
         
         # Evaluate disease classifier
         y_pred_disease = self.disease_classifier.predict(X_test_disease)
-        print(f"[v0] Disease classifier accuracy: {accuracy_score(y_test_disease, y_pred_disease):.3f}")
+        print(f"[v0] Disease classifier accuracy: {accuracy_score(y_test_disease, y_pred_disease):.3f}", file=sys.stderr)
         
-        print("[v0] Model training completed successfully!")
+        print("[v0] Model training completed successfully!", file=sys.stderr)
     
     def predict_variants(self, variant_features: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         """Predict pathogenicity and disease association for variants"""
@@ -908,325 +917,112 @@ class DNAVariantAnalyzer:
         
         return results
 
-def analyze_dna_file(file_content: str) -> Dict[str, Any]:
-    """Main function to analyze DNA file content"""
-    print("[v0] Starting real DNA variant analysis...")
-    
-    analyzer = DNAVariantAnalyzer()
-    
-    # Extract variant features from file content
-    print("[v0] Extracting variant features...")
-    variant_features = analyzer.extract_variant_features(file_content)
-    
-    if not variant_features:
-        return {"error": "No variants found in the provided data"}
-    
-    print(f"[v0] Found {len(variant_features)} variants to analyze")
-    
-    # Predict pathogenicity and disease associations
-    print("[v0] Running ML predictions...")
-    predictions = analyzer.predict_variants(variant_features)
-    
-    formatted_results = []
-    for pred in predictions:
-        if pred['pathogenic_probability'] > 0.2:  # Include more variants for comprehensive analysis
-            
-            # Generate detailed clinical descriptions
-            if pred['is_known_pathogenic']:
-                description = f"Known pathogenic variant in {pred['gene']} gene with {pred['pathogenic_probability']:.1%} pathogenic probability. This variant is documented in clinical databases."
-            else:
-                description = f"Variant of uncertain significance with {pred['pathogenic_probability']:.1%} pathogenic probability based on computational analysis."
-            
-            condition = pred['disease_condition']
-            if "Cancer" in condition or "Lynch" in condition or "Li-Fraumeni" in condition:
-                recommendations = [
-                    "Genetic counseling strongly recommended",
-                    "Enhanced cancer screening protocols",
-                    "Consider prophylactic surgical options",
-                    "Family cascade testing advised",
-                    "Regular oncology consultation"
-                ]
-            elif "Huntington" in condition:
-                recommendations = [
-                    "Neurological evaluation with movement disorder specialist",
-                    "Genetic counseling for family planning",
-                    "Cognitive and psychiatric assessment",
-                    "Presymptomatic testing considerations",
-                    "Support group referral"
-                ]
-            elif "Cystic Fibrosis" in condition:
-                recommendations = [
-                    "Pulmonary function testing",
-                    "Genetic counseling for family planning",
-                    "Specialized CF care team consultation",
-                    "Carrier screening for family members",
-                    "Respiratory therapy evaluation"
-                ]
-            elif "Marfan" in condition:
-                recommendations = [
-                    "Comprehensive cardiovascular evaluation",
-                    "Ophthalmologic examination",
-                    "Orthopedic assessment",
-                    "Activity restrictions as indicated",
-                    "Family screening recommended"
-                ]
-            elif "Alzheimer" in condition:
-                recommendations = [
-                    "Neuropsychological evaluation",
-                    "Lifestyle modifications for brain health",
-                    "Regular cognitive monitoring",
-                    "Genetic counseling consultation",
-                    "Consider research participation"
-                ]
-            elif "Cardiomyopathy" in condition or "Cardiovascular" in condition or "Long QT" in condition:
-                recommendations = [
-                    "Comprehensive cardiac evaluation",
-                    "Echocardiogram and ECG monitoring",
-                    "Activity restriction assessment",
-                    "Family cascade screening",
-                    "Cardiology consultation"
-                ]
-            elif "Hemochromatosis" in condition:
-                recommendations = [
-                    "Iron studies and ferritin monitoring",
-                    "Therapeutic phlebotomy if indicated",
-                    "Liver function assessment",
-                    "Family screening recommended",
-                    "Dietary iron counseling"
-                ]
-            elif "Metabolic" in condition:
-                recommendations = [
-                    "Comprehensive metabolic panel testing",
-                    "Dietary modifications and nutritional counseling",
-                    "Regular metabolic monitoring",
-                    "Pharmacogenomic considerations for drug therapy",
-                    "Endocrinology consultation if indicated"
-                ]
-            elif "Duchenne" in condition or "Muscular Dystrophy" in condition:
-                recommendations = [
-                    "Comprehensive neuromuscular evaluation",
-                    "Cardiac and pulmonary function monitoring",
-                    "Physical therapy and mobility assessment",
-                    "Genetic counseling for family planning",
-                    "Multidisciplinary care team coordination"
-                ]
-            elif "Spinal Muscular Atrophy" in condition:
-                recommendations = [
-                    "Neurological evaluation and motor function assessment",
-                    "Respiratory function monitoring",
-                    "Consider disease-modifying therapies",
-                    "Physical and occupational therapy",
-                    "Genetic counseling consultation"
-                ]
-            elif "Tay-Sachs" in condition or "Gaucher" in condition:
-                recommendations = [
-                    "Specialized metabolic disease consultation",
-                    "Enzyme replacement therapy evaluation",
-                    "Neurological and developmental monitoring",
-                    "Genetic counseling for family planning",
-                    "Carrier screening for family members"
-                ]
-            elif "Hemophilia" in condition:
-                recommendations = [
-                    "Hematology consultation for bleeding disorder management",
-                    "Factor replacement therapy planning",
-                    "Activity modification and safety counseling",
-                    "Regular monitoring for inhibitor development",
-                    "Genetic counseling for family members"
-                ]
-            elif "Alpha-1 Antitrypsin" in condition:
-                recommendations = [
-                    "Pulmonary function testing and monitoring",
-                    "Liver function assessment",
-                    "Alpha-1 antitrypsin replacement therapy consideration",
-                    "Smoking cessation counseling",
-                    "Family screening recommended"
-                ]
-            elif "Parkinson" in condition:
-                recommendations = [
-                    "Movement disorder specialist evaluation",
-                    "Dopamine transporter imaging if indicated",
-                    "Genetic counseling consultation",
-                    "Regular neurological monitoring",
-                    "Consider research participation"
-                ]
-            elif "Amyotrophic Lateral Sclerosis" in condition or "ALS" in condition:
-                recommendations = [
-                    "Neuromuscular specialist consultation",
-                    "Electromyography and nerve conduction studies",
-                    "Multidisciplinary ALS care team",
-                    "Genetic counseling for family members",
-                    "Consider clinical trial participation"
-                ]
-            elif "Frontotemporal Dementia" in condition:
-                recommendations = [
-                    "Neuropsychological evaluation",
-                    "Brain imaging studies",
-                    "Genetic counseling consultation",
-                    "Behavioral and psychiatric assessment",
-                    "Family support and education"
-                ]
-            elif "Hypercholesterolemia" in condition:
-                recommendations = [
-                    "Lipid profile monitoring and management",
-                    "Cardiovascular risk assessment",
-                    "Statin therapy consideration",
-                    "Lifestyle modifications counseling",
-                    "Family cascade screening"
-                ]
-            else:
-                recommendations = [
-                    "Clinical correlation recommended",
-                    "Consider confirmatory testing",
-                    "Genetic counseling consultation",
-                    "Regular health monitoring",
-                    "Follow current medical guidelines"
-                ]
-            
-            formatted_result = {
-                'id': str(len(formatted_results) + 1),
-                'variant': pred['variant'],
-                'chromosome': pred['chromosome'],
-                'position': pred['position'],
-                'gene': pred['gene'],
-                'riskLevel': pred['risk_level'],
-                'condition': pred['disease_condition'],
-                'confidence': pred['confidence'],
-                'description': description,
-                'recommendations': recommendations,
-                'isKnownPathogenic': pred['is_known_pathogenic']
+def analyze_dna_file(file_content: str, *, demo_mode: bool = False) -> Dict[str, Any]:
+    """Analyze input using the clearly labeled synthetic-data Python demo."""
+    if not demo_mode:
+        return validate_analysis_response(
+            {
+                "error_code": "INVALID_REQUEST",
+                "message": "Synthetic analysis is disabled unless explicit demo mode is enabled.",
             }
-            
-            formatted_results.append(formatted_result)
-    
-    print(f"[v0] Analysis complete. Found {len(formatted_results)} significant variants.")
-    
-    return {
-        'success': True,
-        'variants': formatted_results,
-        'total_analyzed': len(variant_features),
-        'significant_variants': len(formatted_results)
-    }
+        )
+    print("[v0] Starting Python ML demo analysis.", file=sys.stderr)
 
-def analyze_dna_variants(file_path):
-    """
-    Analyze DNA variants using machine learning models
-    Limited to version 6 core diseases only
-    """
-    
-    # Version 6 core diseases only
-    version_6_diseases = [
-        "Hereditary Breast and Ovarian Cancer",
-        "Li-Fraumeni Syndrome", 
-        "Cystic Fibrosis",
-        "Huntington's Disease",
-        "Marfan Syndrome",
-        "Alzheimer's Disease",
-        "Hypertrophic Cardiomyopathy"
-    ]
-    
-    # Known pathogenic variants - filtered to version 6 diseases only
-    known_pathogenic_variants = {
-        # BRCA1/BRCA2 variants - Hereditary Breast and Ovarian Cancer
-        "17:41197694": {"gene": "BRCA1", "condition": "Hereditary Breast and Ovarian Cancer", "pathogenicity": 0.95},
-        "17:41215349": {"gene": "BRCA1", "condition": "Hereditary Breast and Ovarian Cancer", "pathogenicity": 0.92},
-        "13:32315474": {"gene": "BRCA2", "condition": "Hereditary Breast and Ovarian Cancer", "pathogenicity": 0.93},
-        "13:32357741": {"gene": "BRCA2", "condition": "Hereditary Breast and Ovarian Cancer", "pathogenicity": 0.90},
-        
-        # TP53 variants - Li-Fraumeni syndrome
-        "17:7577120": {"gene": "TP53", "condition": "Li-Fraumeni Syndrome", "pathogenicity": 0.95},
-        "17:7578406": {"gene": "TP53", "condition": "Li-Fraumeni Syndrome", "pathogenicity": 0.90},
-        
-        # CFTR variants - Cystic Fibrosis
-        "7:117199644": {"gene": "CFTR", "condition": "Cystic Fibrosis", "pathogenicity": 0.98},
-        "7:117188895": {"gene": "CFTR", "condition": "Cystic Fibrosis", "pathogenicity": 0.95},
-        
-        # HTT variants - Huntington's Disease
-        "4:3074877": {"gene": "HTT", "condition": "Huntington's Disease", "pathogenicity": 0.99},
-        "4:3076604": {"gene": "HTT", "condition": "Huntington's Disease", "pathogenicity": 0.97},
-        
-        # FBN1 variants - Marfan Syndrome
-        "15:48700503": {"gene": "FBN1", "condition": "Marfan Syndrome", "pathogenicity": 0.92},
-        "15:48723689": {"gene": "FBN1", "condition": "Marfan Syndrome", "pathogenicity": 0.89},
-        
-        # APOE variants - Alzheimer's Disease Risk
-        "19:45411941": {"gene": "APOE", "condition": "Alzheimer's Disease", "pathogenicity": 0.75},
-        "19:45412079": {"gene": "APOE", "condition": "Alzheimer's Disease", "pathogenicity": 0.70},
-        
-        # MYBPC3/MYH7 variants - Hypertrophic Cardiomyopathy
-        "11:47352960": {"gene": "MYBPC3", "condition": "Hypertrophic Cardiomyopathy", "pathogenicity": 0.94},
-        "11:47353287": {"gene": "MYBPC3", "condition": "Hypertrophic Cardiomyopathy", "pathogenicity": 0.91},
-        "14:23412755": {"gene": "MYH7", "condition": "Hypertrophic Cardiomyopathy", "pathogenicity": 0.93},
-        "14:23413890": {"gene": "MYH7", "condition": "Hypertrophic Cardiomyopathy", "pathogenicity": 0.90},
-    }
-
-    # Placeholder for actual file reading and analysis logic
-    # In a real scenario, this would read the file_path and process it
-    # For this example, we'll simulate some data
-    
-    # Simulate reading file content
-    try:
-        with open(file_path, 'r') as f:
-            file_content = f.read()
-    except FileNotFoundError:
-        return {"error": f"File not found: {file_path}"}
-    except Exception as e:
-        return {"error": f"Error reading file: {e}"}
-
-    # Instantiate the analyzer and extract features
     analyzer = DNAVariantAnalyzer()
     variant_features = analyzer.extract_variant_features(file_content)
-
     if not variant_features:
-        return {"error": "No variants found in the provided data"}
+        return validate_analysis_response(
+            {
+                "analysis_mode": "python_ml_demo",
+                "pathogenic_variants": [],
+                "total_variants_analyzed": 0,
+                "analysis_summary": "No variants matched the limited demo processing. This does not rule out any condition.",
+            }
+        )
 
-    # Predict variants using the analyzer's predict_variants method
     predictions = analyzer.predict_variants(variant_features)
+    formatted_results: List[Dict[str, Any]] = []
+    for prediction in predictions:
+        if prediction["pathogenic_probability"] <= 0.2:
+            continue
 
-    filtered_results = []
-    for variant in predictions:
-        if variant['disease_condition'] in version_6_diseases:
-            # Cap confidence at 99%
-            variant['confidence'] = min(0.99, variant['confidence'])
-            filtered_results.append(variant)
-    
-    # Placeholder for model confidence and processing time
-    model_confidence = 0.95 # Example confidence
-    processing_time = 1.5 # Example time in seconds
+        pathogenicity_score = float(prediction["pathogenic_probability"])
+        formatted_results.append(
+            {
+                "id": str(len(formatted_results) + 1),
+                "variant": prediction["variant"],
+                "chromosome": prediction["chromosome"],
+                "position": prediction["position"],
+                "gene": prediction["gene"],
+                "pathogenicity_score": pathogenicity_score,
+                "disease": prediction["disease_condition"],
+                "confidence": float(prediction["confidence"]),
+                "risk_level": prediction["risk_level"],
+                "description": "Python synthetic-data demo output; not a validated genomic annotation.",
+                "recommendations": [
+                    "This research and education prototype does not provide medical advice."
+                ],
+                "is_known_pathogenic": prediction["is_known_pathogenic"],
+            }
+        )
 
-    return {
-        "pathogenic_variants": filtered_results,
-        "total_variants_analyzed": len(variant_features),
-        "analysis_method": "Python ML Model (Version 6 Diseases Only)",
-        "model_confidence": model_confidence,
-        "processing_time": f"{processing_time:.1f}s"
-    }
+    return validate_analysis_response(
+        {
+            "analysis_mode": "python_ml_demo",
+            "pathogenic_variants": formatted_results,
+            "total_variants_analyzed": len(variant_features),
+            "analysis_summary": (
+                "Python ML demo mode uses models trained on synthetic examples. "
+                "It is not validated for clinical use."
+            ),
+        }
+    )
+
+def analyze_dna_variants(file_path: str, *, demo_mode: bool = False) -> Dict[str, Any]:
+    """Compatibility entrypoint that returns the shared analysis response."""
+    try:
+        with open(file_path, "r", encoding="utf-8") as input_file:
+            return analyze_dna_file(input_file.read(), demo_mode=demo_mode)
+    except Exception as error:
+        print(f"[v0] Could not analyze input file: {error}", file=sys.stderr)
+        return validate_analysis_response(
+            {
+                "error_code": "PYTHON_FAILED",
+                "message": "The Python demo analyzer could not read or process the input file.",
+            }
+        )
 
 
 if __name__ == "__main__":
-    if len(sys.argv) > 1:
-        # Command line usage
-        file_path = sys.argv[1]
-        # The original script called analyze_dna_file.
-        # The updated code introduces analyze_dna_variants.
-        # We'll call analyze_dna_file for consistency with the original script's main execution flow.
-        # If the intention was to replace analyze_dna_file with analyze_dna_variants,
-        # the following line should be changed to:
-        # result = analyze_dna_variants(file_path)
-        with open(file_path, 'r') as f:
-            content = f.read()
-        result = analyze_dna_file(content)
-        print(json.dumps(result, indent=2))
-    else:
-        # API usage - read from stdin
-        try:
+    argument_parser = argparse.ArgumentParser(
+        description="Run the legacy synthetic analyzer only as an explicit demonstration."
+    )
+    argument_parser.add_argument("--demo", action="store_true", help="Enable synthetic demo mode.")
+    argument_parser.add_argument("input_file", nargs="?")
+    arguments = argument_parser.parse_args()
+    if not arguments.demo:
+        disabled = validate_analysis_response(
+            {
+                "error_code": "INVALID_REQUEST",
+                "message": "Synthetic analysis is disabled unless --demo is supplied.",
+            }
+        )
+        sys.stdout.write(json.dumps(disabled, separators=(",", ":")) + "\n")
+        raise SystemExit(2)
+    try:
+        if arguments.input_file:
+            with open(arguments.input_file, "r", encoding="utf-8") as input_file:
+                result = analyze_dna_file(input_file.read(), demo_mode=True)
+        else:
             input_data = json.loads(sys.stdin.read())
-            file_content = input_data.get('file_content', '')
-            # Similar to the command line usage, we call analyze_dna_file here.
-            # If analyze_dna_variants is intended to be the primary API function,
-            # this should be changed to:
-            # result = analyze_dna_variants(file_content) # Assuming file_content is the path or content
-            result = analyze_dna_file(file_content)
-            print(json.dumps(result))
-        except Exception as e:
-            print(json.dumps({"error": str(e)}))
+            result = analyze_dna_file(input_data.get("file_content", ""), demo_mode=True)
+    except Exception as error:
+        print(f"[v0] Python demo analysis failed: {error}", file=sys.stderr)
+        result = validate_analysis_response(
+            {
+                "error_code": "PYTHON_FAILED",
+                "message": "The Python demo analyzer could not complete the analysis.",
+            }
+        )
+
+    sys.stdout.write(json.dumps(result, separators=(",", ":")) + "\n")
