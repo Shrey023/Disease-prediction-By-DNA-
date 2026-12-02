@@ -14,6 +14,112 @@ class ReferenceAlleleMismatch(ValueError):
     pass
 
 
+def _strip_newline(line: bytes) -> bytes:
+    if line.endswith(b"\r\n"):
+        return line[:-2]
+    if line.endswith((b"\r", b"\n")):
+        return line[:-1]
+    return line
+
+
+def write_fai(reference_path: str | Path) -> Path:
+    path = Path(reference_path)
+    entries: list[tuple[str, int, int, int, int]] = []
+    current_name: str | None = None
+    sequence_length = 0
+    sequence_offset = 0
+    line_bases = 0
+    line_width = 0
+    previous_line_bases: int | None = None
+    previous_line_width: int | None = None
+
+    def finish_record() -> None:
+        if current_name is None:
+            return
+        if sequence_length == 0:
+            raise ValueError(f"Reference contig {current_name!r} has no sequence.")
+        if previous_line_bases is None or previous_line_bases > line_bases:
+            raise ValueError(f"Reference contig {current_name!r} has invalid line wrapping.")
+        entries.append(
+            (current_name, sequence_length, sequence_offset, line_bases, line_width)
+        )
+
+    byte_offset = 0
+    with path.open("rb") as source:
+        for line in source:
+            if line.startswith(b">"):
+                finish_record()
+                header = line[1:].strip().split()
+                if not header:
+                    raise ValueError("Reference FASTA contains an empty header.")
+                current_name = header[0].decode("utf-8")
+                sequence_length = 0
+                sequence_offset = 0
+                line_bases = 0
+                line_width = 0
+                previous_line_bases = None
+                previous_line_width = None
+            elif _strip_newline(line):
+                if current_name is None:
+                    raise ValueError("Reference sequence appears before a FASTA header.")
+                bases = _strip_newline(line)
+                if line_bases == 0:
+                    sequence_offset = byte_offset
+                    line_bases = len(bases)
+                    line_width = len(line)
+                elif (
+                    previous_line_bases != line_bases
+                    or previous_line_width != line_width
+                ):
+                    raise ValueError(
+                        f"Reference contig {current_name!r} has inconsistent wrapped lines."
+                    )
+                previous_line_bases = len(bases)
+                previous_line_width = len(line)
+                sequence_length += len(bases)
+            byte_offset += len(line)
+    finish_record()
+
+    if not entries:
+        raise ValueError("Reference FASTA contains no records.")
+    index_path = Path(f"{path}.fai")
+    index_bytes = "".join(
+        f"{name}\t{length}\t{offset}\t{bases}\t{width}\n"
+        for name, length, offset, bases, width in entries
+    ).encode("utf-8")
+    index_path.write_bytes(index_bytes)
+    return index_path
+
+
+def _fai_matches_first_record(reference_path: Path) -> bool:
+    index_path = Path(f"{reference_path}.fai")
+    try:
+        with reference_path.open("rb") as fasta:
+            header = fasta.readline()
+            sequence_line = b""
+            sequence_offset = 0
+            while line := fasta.readline():
+                if _strip_newline(line):
+                    sequence_line = line
+                    sequence_offset = fasta.tell() - len(sequence_line)
+                    break
+        with index_path.open("rb") as index:
+            fields = index.readline().rstrip(b"\r\n").split(b"\t")
+        header_fields = header[1:].strip().split()
+        if not header.startswith(b">") or not sequence_line or not fields or not header_fields:
+            return False
+        sequence = _strip_newline(sequence_line)
+        return (
+            len(fields) >= 5
+            and fields[0] == header_fields[0]
+            and int(fields[2]) == sequence_offset
+            and int(fields[3]) == len(sequence)
+            and int(fields[4]) == len(sequence_line)
+        )
+    except (OSError, ValueError):
+        return False
+
+
 class ReferenceGenome:
     def __init__(self, path: str | Path):
         reference_path = Path(path)
@@ -21,6 +127,8 @@ class ReferenceGenome:
             raise ReferenceDataError(f"Reference FASTA not found: {reference_path}")
 
         try:
+            if not _fai_matches_first_record(reference_path):
+                write_fai(reference_path)
             self._fasta = Fasta(
                 str(reference_path),
                 as_raw=True,

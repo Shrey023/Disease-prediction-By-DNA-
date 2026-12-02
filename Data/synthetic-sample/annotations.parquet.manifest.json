@@ -15,7 +15,7 @@
       "version": "synthetic-sample-1.0",
       "created_date": "2026-12-01",
       "license": "Hand-written synthetic test records authored for this project; no third-party records or real genomic data are included.",
-      "sha256": "f096556a9cebf49e9955c60fed89048599ff94fca7ba450490fbd5d18adf72ef"
+      "sha256": "b3b7d662d26fa56320a440b5175a16790ff1cb8711c9282d163743d192a49835"
     },
     {
       "source": "Synthetic mini-reference authored for this sample set",
@@ -23,7 +23,7 @@
       "version": "synthetic-sample-1.0",
       "created_date": "2026-12-01",
       "license": "Hand-written synthetic test records authored for this project; no third-party records or real genomic data are included.",
-      "sha256": "d99e7ad242fa7f2e7c532ef48bdcf0d83b66db8e2fb53655b684c05ea7f27e97"
+      "sha256": "ca82777e0ef081854bd0a320ced2fcc0dc1a4386c4e8bf62f338c2e557321b28"
     }
   ],
   "output": {

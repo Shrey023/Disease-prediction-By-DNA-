@@ -6,7 +6,6 @@ import hashlib
 import json
 import re
 import sys
-from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -16,7 +15,7 @@ import pyarrow.parquet as pq
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from scripts.annotation_store import ANNOTATION_SCHEMA_VERSION, OUTPUT_COLUMNS
-from scripts.variant_normalization import ReferenceGenome
+from scripts.variant_normalization import ReferenceGenome, write_fai
 from scripts.vcf_parser import canonical_chromosome
 
 
@@ -24,6 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SAMPLE_DIR = ROOT / "Data" / "synthetic-sample"
 SAMPLE_SOURCE_NAME = "GenomeAI synthetic sample set"
 SAMPLE_VERSION = "synthetic-sample-1.0"
+SAMPLE_CREATED_DATE = "2026-12-01"
 SAMPLE_LABEL = "Synthetic example label (not a real classification)"
 SAMPLE_LICENSE = (
     "Hand-written synthetic test records authored for this project; no third-party "
@@ -65,6 +65,7 @@ def build_synthetic_sample_database(
     if not csv_file.is_file() or not reference_file.is_file():
         raise FileNotFoundError("The synthetic annotation CSV and reference FASTA are required.")
 
+    write_fai(reference_file)
     reference = ReferenceGenome(reference_file)
     rows: list[dict[str, Any]] = []
     seen_keys: set[tuple[str, int, str, str, str]] = set()
@@ -156,7 +157,7 @@ def build_synthetic_sample_database(
         "dataset_kind": "synthetic_sample",
         "dataset_name": SAMPLE_SOURCE_NAME,
         "dataset_version": SAMPLE_VERSION,
-        "created_date": date.today().isoformat(),
+        "created_date": SAMPLE_CREATED_DATE,
         "license": SAMPLE_LICENSE,
         "record_count": len(rows),
         "reference_build_selector": "GRCh38",
@@ -168,7 +169,7 @@ def build_synthetic_sample_database(
                 "source": SAMPLE_SOURCE_NAME,
                 "local_file": csv_file.name,
                 "version": SAMPLE_VERSION,
-                "created_date": date.today().isoformat(),
+                "created_date": SAMPLE_CREATED_DATE,
                 "license": SAMPLE_LICENSE,
                 "sha256": _sha256(csv_file),
             },
@@ -176,7 +177,7 @@ def build_synthetic_sample_database(
                 "source": "Synthetic mini-reference authored for this sample set",
                 "local_file": reference_file.name,
                 "version": SAMPLE_VERSION,
-                "created_date": date.today().isoformat(),
+                "created_date": SAMPLE_CREATED_DATE,
                 "license": SAMPLE_LICENSE,
                 "sha256": _sha256(reference_file),
             },
@@ -191,7 +192,7 @@ def build_synthetic_sample_database(
         ],
     }
     manifest_path = output.with_suffix(output.suffix + ".manifest.json")
-    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    manifest_path.write_bytes((json.dumps(manifest, indent=2) + "\n").encode("utf-8"))
     return manifest
 
 

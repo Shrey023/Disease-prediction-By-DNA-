@@ -1,0 +1,7 @@
+*.fa text eol=lf
+*.fai text eol=lf
+*.vcf text eol=lf
+*.csv text eol=lf
+*.manifest.json text eol=lf
+*.parquet binary
+*.vcf.gz binary

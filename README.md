@@ -28,7 +28,7 @@ The legacy synthetic Python model and heuristic fallback are isolated demo code 
   py -3.10 scripts/build_synthetic_sample_database.py
   ```
 
-  This reads `Data/synthetic-sample/annotations.csv` and the artificial `reference.fa`, then writes `annotations.parquet` and its manifest. The generated Parquet is included for offline use. The sample dataset is not a substitute for real annotations.
+  This reads `Data/synthetic-sample/annotations.csv` and the artificial `reference.fa`, then writes `reference.fa.fai`, `annotations.parquet`, and its manifest deterministically. The generated Parquet is included for offline use. The sample dataset is not a substitute for real annotations.
   On Linux, run `python3 scripts/build_synthetic_sample_database.py`.
 - Results show source evidence separately from unmatched-only research prototype scores. SHAP contributions are identified as describing the underlying classifier before Platt calibration, not as additive explanations of the calibrated probability.
 - The Model and Methods page reads `evaluation.json` from the mounted GRCh38 model directory. With no saved report it displays **No evaluation run yet**. The current evaluator report stores aggregate ROC-AUC/PR-AUC, calibration points, and a confusion matrix, but does not store ROC/precision-recall curve coordinates; the page does not fabricate those curves.
