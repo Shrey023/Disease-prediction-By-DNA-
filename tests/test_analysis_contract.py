@@ -10,6 +10,7 @@ from scripts.analysis_contract import (
     AnalysisError,
     AnnotationAnalysisSuccess,
     ClinVarEvidence,
+    ConfiguredAnnotationDataset,
     DemoAnalysisSuccess,
     DemoVariant,
     GnomadEvidence,
@@ -17,6 +18,9 @@ from scripts.analysis_contract import (
     MatchedVariant,
     MLFeatureContribution,
     SampleGenotype,
+    SyntheticAnnotationEvidence,
+    SyntheticRecordEvidence,
+    SyntheticSampleDataset,
     ScoredMLAssessment,
     UnscoredMLAssessment,
     UnmatchedVariant,
@@ -37,6 +41,12 @@ ANNOTATION_RESPONSE = {
     "analysis_mode": "annotation_database",
     "reference_build": "GRCh38",
     "warnings": [],
+    "annotation_dataset": {
+        "kind": "configured_annotations",
+        "source_name": "Configured local annotation database",
+        "database_version": None,
+        "sample_notice": None,
+    },
     "variants": [
         {
             "variant_id": "17:100:A>G",
@@ -57,6 +67,7 @@ ANNOTATION_RESPONSE = {
             "match_status": "matched",
             "ml_assessment": None,
             "evidence": {
+                "dataset_kind": "configured_annotations",
                 "clinvar": [
                     {
                         "source_name": "ClinVar",
@@ -108,6 +119,10 @@ class AnalysisContractTests(unittest.TestCase):
             "JobAccepted": JobAccepted,
             "SampleGenotype": SampleGenotype,
             "ClinVarEvidence": ClinVarEvidence,
+            "SyntheticRecordEvidence": SyntheticRecordEvidence,
+            "SyntheticAnnotationEvidence": SyntheticAnnotationEvidence,
+            "ConfiguredAnnotationDataset": ConfiguredAnnotationDataset,
+            "SyntheticSampleDataset": SyntheticSampleDataset,
             "GnomadEvidence": GnomadEvidence,
             "MLFeatureContribution": MLFeatureContribution,
             "ScoredMLAssessment": ScoredMLAssessment,
@@ -144,6 +159,31 @@ class AnalysisContractTests(unittest.TestCase):
             Draft202012Validator(SCHEMA).validate(example)
             self.assertEqual(analysis_response_adapter.validate_python(example).model_dump(mode="json"), example)
             self.assertEqual(validate_analysis_response(example), example)
+
+    def test_synthetic_annotation_evidence_is_not_shaped_as_clinvar(self) -> None:
+        synthetic = json.loads(json.dumps(ANNOTATION_RESPONSE))
+        synthetic["annotation_dataset"] = {
+            "kind": "synthetic_sample",
+            "source_name": "GenomeAI synthetic sample set",
+            "database_version": "synthetic-sample-1.0",
+            "sample_notice": "SAMPLE DATA, NOT REAL ANNOTATIONS",
+        }
+        synthetic["variants"][0]["evidence"] = {
+            "dataset_kind": "synthetic_sample",
+            "records": [
+                {
+                    "source_name": "GenomeAI synthetic sample set",
+                    "record_id": "SYNTH-0001",
+                    "database_version": "synthetic-sample-1.0",
+                    "clinical_significance_reported": (
+                        "Synthetic example label (not a real classification)"
+                    ),
+                    "review_status": "Synthetic example; not reviewed",
+                    "explanation": "Hand-written synthetic annotation for testing only.",
+                }
+            ],
+        }
+        self.assertEqual(validate_analysis_response(synthetic), synthetic)
 
     def test_invalid_or_incomplete_responses_are_rejected(self) -> None:
         invalid_responses = [

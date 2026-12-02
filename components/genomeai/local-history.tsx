@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
-import type { HistoryEntry } from "@/lib/local-history"
+import { getHistoryDatasetMetadata, type HistoryEntry } from "@/lib/local-history"
 import { exportHistoryCsv, exportHistoryJson, exportHistoryPdf } from "@/lib/report-export"
 
 function variantCount(entry: HistoryEntry): number {
@@ -66,19 +66,29 @@ export function LocalHistory({
         </p>
       ) : (
         <ul className="divide-y rounded-md border">
-          {entries.map((entry) => (
-            <li className="flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:justify-between" key={entry.id}>
-              <div>
-                <p className="font-medium">
-                  {new Date(entry.createdAt).toLocaleString()} · {entry.referenceBuild}
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  {variantCount(entry)} result record(s) · {entry.analysis.analysis_mode}
-                </p>
-              </div>
-              <Button disabled={disabled} onClick={() => onRestore(entry)} size="sm" variant="outline">View saved result</Button>
-            </li>
-          ))}
+          {          entries.map((entry) => {
+            const dataset = getHistoryDatasetMetadata(entry.analysis)
+            return (
+              <li className="flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:justify-between" key={entry.id}>
+                <div>
+                  <p className="font-medium">
+                    {new Date(entry.createdAt).toLocaleString()} · {entry.referenceBuild}
+                  </p>
+                  <p className="text-sm text-muted-foreground">
+                    {variantCount(entry)} result record(s) · {dataset.datasetName}
+                    {dataset.isSampleData && (
+                      <span className="ml-2 inline-flex rounded border border-primary/40 px-2 py-0.5 text-xs font-semibold text-primary">
+                        SAMPLE DATA
+                      </span>
+                    )}
+                  </p>
+                </div>
+                <Button disabled={disabled} onClick={() => onRestore(entry)} size="sm" variant="outline">
+                  View saved result
+                </Button>
+              </li>
+            )
+          })}
         </ul>
       )}
 

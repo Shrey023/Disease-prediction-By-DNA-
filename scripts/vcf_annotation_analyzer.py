@@ -15,6 +15,7 @@ from scripts.annotation_store import (
     AnnotationBuildError,
     _load_panel,
     read_annotation_database,
+    read_annotation_database_metadata,
 )
 from scripts.ml.features import (
     consequence_fields,
@@ -62,12 +63,33 @@ def _genotype_payload(genotype) -> dict:
     }
 
 
-def _annotation_evidence(rows: list[dict], external_gnomad: dict | None = None) -> dict:
+def _annotation_evidence(
+    rows: list[dict],
+    external_gnomad: dict | None = None,
+    *,
+    synthetic_sample: bool = False,
+) -> dict:
+    if synthetic_sample:
+        return {
+            "dataset_kind": "synthetic_sample",
+            "records": [
+                {
+                    "source_name": row["source_name"],
+                    "record_id": row["record_id"],
+                    "database_version": row["database_version"],
+                    "clinical_significance_reported": row["clinical_significance_reported"],
+                    "review_status": row["review_status"],
+                    "explanation": row["explanation"],
+                }
+                for row in rows
+            ],
+        }
+
     clinvar_evidence = [
         {
-            "source_name": "ClinVar",
-            "record_id": row["clinvar_record_id"],
-            "database_version": row["clinvar_version"],
+            "source_name": row.get("source_name") or "ClinVar",
+            "record_id": row.get("record_id") or row["clinvar_record_id"],
+            "database_version": row.get("database_version") or row["clinvar_version"],
             "clinical_significance_reported": row["clinical_significance_reported"],
             "review_status": row["review_status"],
             "explanation": row["explanation"],
@@ -91,7 +113,11 @@ def _annotation_evidence(rows: list[dict], external_gnomad: dict | None = None) 
                 "frequency alone does not classify a variant."
             ),
         }
-    return {"clinvar": clinvar_evidence, "gnomad": gnomad_evidence}
+    return {
+        "dataset_kind": "configured_annotations",
+        "clinvar": clinvar_evidence,
+        "gnomad": gnomad_evidence,
+    }
 
 
 def analyze_vcf(
@@ -102,6 +128,7 @@ def analyze_vcf(
     *,
     progress_callback: Callable[[str, int], None] | None = None,
     cancellation_check: Callable[[], None] | None = None,
+    synthetic_sample: bool = False,
 ) -> dict:
     if cancellation_check is not None:
         cancellation_check()
@@ -121,39 +148,52 @@ def analyze_vcf(
 
     try:
         annotations = read_annotation_database(annotation_path, build)
+        dataset_metadata = read_annotation_database_metadata(annotation_path)
     except (FileNotFoundError, OSError, AnnotationBuildError, ValueError) as error:
         report_diagnostic(f"Annotation database unavailable: {error}")
         return _error("ANNOTATION_DATABASE_UNAVAILABLE")
+    is_synthetic_database = dataset_metadata["dataset_kind"] == "synthetic_sample"
+    if synthetic_sample != is_synthetic_database:
+        report_diagnostic("Selected annotation mode does not match the database data kind.")
+        return _error("ANNOTATION_DATABASE_UNAVAILABLE")
 
-    lookup_path = Path(
-        os.environ.get(
-            f"ML_LOOKUP_DB_{build}",
-            str(annotation_path) + ".ml.sqlite",
+    lookup: MLAnnotationLookup | None = None
+    if not synthetic_sample:
+        lookup_path = Path(
+            os.environ.get(
+                f"ML_LOOKUP_DB_{build}",
+                str(annotation_path) + ".ml.sqlite",
+            )
         )
-    )
-    if not lookup_path.is_file():
-        report_diagnostic(
-            "Full-snapshot ClinVar lookup is missing; rebuild the selected annotation database."
-        )
-        return _error("ANNOTATION_DATABASE_UNAVAILABLE")
-    try:
-        lookup = MLAnnotationLookup(lookup_path, build)
-    except (OSError, AnnotationBuildError, ValueError) as error:
-        report_diagnostic(f"ML annotation lookup unavailable: {error}")
-        return _error("ANNOTATION_DATABASE_UNAVAILABLE")
+        if not lookup_path.is_file():
+            report_diagnostic(
+                "Full-snapshot ClinVar lookup is missing; rebuild the selected annotation database."
+            )
+            return _error("ANNOTATION_DATABASE_UNAVAILABLE")
+        try:
+            lookup = MLAnnotationLookup(lookup_path, build)
+        except (OSError, AnnotationBuildError, ValueError) as error:
+            report_diagnostic(f"ML annotation lookup unavailable: {error}")
+            return _error("ANNOTATION_DATABASE_UNAVAILABLE")
 
     if reference_path is None:
-        lookup.close()
+        if lookup is not None:
+            lookup.close()
         return _error("REFERENCE_DATA_MISSING")
     try:
         reference = ReferenceGenome(reference_path)
     except (ReferenceDataError, OSError, ValueError) as error:
-        lookup.close()
+        if lookup is not None:
+            lookup.close()
         report_diagnostic(f"Reference data unavailable: {error}")
         return _error("REFERENCE_DATA_MISSING")
 
     variants: list[dict] = []
     warnings: list[str] = []
+    if synthetic_sample:
+        warnings.append(
+            "Synthetic sample coordinates are artificial and do not represent real GRCh38 loci."
+        )
     model_directory = Path(
         os.environ.get(
             f"ML_MODEL_{build}",
@@ -226,18 +266,16 @@ def analyze_vcf(
                 key = (build, variant.chromosome, position, ref, alt)
                 if progress_callback is not None:
                     progress_callback("annotating", processed_variants)
-                full_clinvar_rows = lookup.clinvar_for(
-                    variant.chromosome,
-                    position,
-                    ref,
-                    alt,
+                full_clinvar_rows = (
+                    lookup.clinvar_for(variant.chromosome, position, ref, alt)
+                    if lookup is not None
+                    else []
                 )
                 matched_rows = full_clinvar_rows or annotations.get(key, [])
-                gnomad_row = lookup.gnomad_for(
-                    variant.chromosome,
-                    position,
-                    ref,
-                    alt,
+                gnomad_row = (
+                    lookup.gnomad_for(variant.chromosome, position, ref, alt)
+                    if lookup is not None
+                    else None
                 )
                 base = {
                     "variant_id": f"{variant.chromosome}:{position}:{ref}>{alt}",
@@ -253,14 +291,22 @@ def analyze_vcf(
                         {
                             **base,
                             "match_status": "matched",
-                            "evidence": _annotation_evidence(matched_rows, gnomad_row),
+                            "evidence": _annotation_evidence(
+                                matched_rows,
+                                gnomad_row,
+                                synthetic_sample=synthetic_sample,
+                            ),
                             "ml_assessment": None,
                         }
                     )
                 else:
                     if progress_callback is not None:
                         progress_callback("scoring", processed_variants)
-                    if build != "GRCh38":
+                    if synthetic_sample:
+                        assessment = not_scored(
+                            "Synthetic sample data is not used to produce research model scores."
+                        )
+                    elif build != "GRCh38":
                         assessment = not_scored("The Phase 3 research model is trained for GRCh38 only.")
                     elif research_model is None:
                         assessment = not_scored("A trained research model is not installed for this build.")
@@ -303,7 +349,8 @@ def analyze_vcf(
         return _error("REFERENCE_DATA_MISSING", str(error))
     finally:
         reference.close()
-        lookup.close()
+        if lookup is not None:
+            lookup.close()
         if annotated_temporary_directory is not None:
             annotated_temporary_directory.cleanup()
 
@@ -311,18 +358,35 @@ def analyze_vcf(
     unmatched_count = len(variants) - matched_count
     if variants and matched_count == 0:
         summary = (
-            f"No variants matched the local annotation set; {unmatched_count} were not found. "
+            f"No variants matched the local annotation set; {unmatched_count} variant(s) "
+            "were not in the local annotation set. "
             "This does not rule out any condition."
         )
     else:
         summary = (
-            f"{matched_count} variant(s) matched the local annotation set and "
-            f"{unmatched_count} were not found. This is not a clinical assessment."
+            f"{matched_count} variant(s) matched the local annotation set; "
+            f"{unmatched_count} variant(s) were not in the local annotation set. "
+            "This is not a clinical assessment."
         )
 
     response = {
         "analysis_mode": "annotation_database",
         "reference_build": build,
+        "annotation_dataset": (
+            {
+                "kind": "synthetic_sample",
+                "source_name": dataset_metadata["dataset_name"],
+                "database_version": dataset_metadata["dataset_version"],
+                "sample_notice": "SAMPLE DATA, NOT REAL ANNOTATIONS",
+            }
+            if synthetic_sample
+            else {
+                "kind": "configured_annotations",
+                "source_name": "Configured local annotation database",
+                "database_version": dataset_metadata["dataset_version"],
+                "sample_notice": None,
+            }
+        ),
         "warnings": warnings,
         "variants": variants,
         "total_variants_analyzed": len(variants),

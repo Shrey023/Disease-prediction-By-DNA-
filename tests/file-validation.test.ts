@@ -1,6 +1,6 @@
 import { gzipSync } from "node:zlib"
 import { describe, expect, it } from "vitest"
-import { MAX_UPLOAD_BYTES, validateUploadFile } from "@/lib/file-validation"
+import { formatFileSize, MAX_UPLOAD_BYTES, validateUploadFile } from "@/lib/file-validation"
 
 const VALID_VCF = [
   "##fileformat=VCFv4.2",
@@ -10,6 +10,12 @@ const VALID_VCF = [
 ].join("\n")
 
 describe("client upload validation", () => {
+  it("formats sub-MiB uploads in KiB and larger uploads in MiB", () => {
+    expect(formatFileSize(512)).toBe("0.50 KiB")
+    expect(formatFileSize(1024 * 1024 - 1)).toBe("1024.00 KiB")
+    expect(formatFileSize(1024 * 1024)).toBe("1.00 MiB")
+  })
+
   it("accepts non-empty UTF-8 VCF text", async () => {
     const file = new File([VALID_VCF], "sample.vcf")
     await expect(validateUploadFile(file)).resolves.toBeNull()

@@ -6,6 +6,12 @@ const accessToken = "a".repeat(43)
 const result = {
   analysis_mode: "annotation_database",
   reference_build: "GRCh38",
+  annotation_dataset: {
+    kind: "synthetic_sample",
+    source_name: "GenomeAI synthetic sample set",
+    database_version: "synthetic-sample-1.0",
+    sample_notice: "SAMPLE DATA, NOT REAL ANNOTATIONS",
+  },
   warnings: [],
   total_variants_analyzed: 3,
   analysis_summary: "Three synthetic VCF records were parsed; no local records were returned as evidence.",
@@ -51,6 +57,9 @@ const result = {
 
 test("loads synthetic VCF, displays results, and exports a PDF", async ({ page }) => {
   await page.route("**/api/analyze", async (route) => {
+    const requestBody = route.request().postData() ?? ""
+    expect(requestBody).toContain("annotation_dataset")
+    expect(requestBody).toContain("synthetic_sample")
     await route.fulfill({
       status: 202,
       contentType: "application/json",
@@ -109,6 +118,7 @@ test("loads synthetic VCF, displays results, and exports a PDF", async ({ page }
   await page.getByRole("button", { name: "Analyze local evidence" }).click()
 
   await expect(page.getByRole("heading", { name: "Analysis results" })).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByText("SAMPLE DATA, NOT REAL ANNOTATIONS")).toBeVisible()
   await expect(page.getByText("Not in local annotation set").first()).toBeVisible()
   await expect(page.getByRole("heading", { name: /variant records per chromosome/i })).toBeVisible()
 
@@ -117,7 +127,8 @@ test("loads synthetic VCF, displays results, and exports a PDF", async ({ page }
   const download = await downloadPromise
   expect(download.suggestedFilename()).toMatch(/genomeai-local-history\.pdf/)
 
-  await expect(page.getByText(/3 result record\(s\) · annotation_database/i)).toBeVisible()
+  await expect(page.getByText(/3 result record\(s\) · GenomeAI synthetic sample set/i)).toBeVisible()
+  await expect(page.getByText("SAMPLE DATA").last()).toBeVisible()
   await page.getByRole("button", { name: "Delete all my data" }).click()
   await page.getByRole("button", { name: "Confirm delete all" }).click()
   await expect(page.getByText(/No saved analyses/i)).toBeVisible()

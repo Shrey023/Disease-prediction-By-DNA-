@@ -34,6 +34,7 @@ next-env.d.ts
 /data/derived/
 /data/experiments/
 *.fai
+!Data/synthetic-sample/reference.fa.fai
 *.gzi
 *.joblib
 

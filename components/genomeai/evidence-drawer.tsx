@@ -67,34 +67,57 @@ export function EvidenceDrawer({
             <p className="rounded-md border p-3 text-sm">
               Matched local evidence. Source labels below are shown as reported and are not clinical interpretations.
             </p>
-            {variant.evidence.clinvar.map((record) => (
-              <article className="space-y-2 rounded-md border p-4" key={`${record.record_id}-${record.database_version}`}>
-                <h3 className="font-semibold">ClinVar evidence</h3>
-                <dl className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-[10rem_1fr]">
-                  <dt className="font-medium">Source</dt><dd>{record.source_name}</dd>
-                  <dt className="font-medium">Record ID</dt><dd>{record.record_id}</dd>
-                  <dt className="font-medium">Database version</dt><dd>{record.database_version}</dd>
-                  <dt className="font-medium">Verbatim source label</dt><dd>{record.clinical_significance_reported ?? "Not provided"}</dd>
-                  <dt className="font-medium">Review status</dt><dd>{record.review_status ?? "Not provided"}</dd>
-                  {record.conflicting && (
-                    <><dt className="font-medium">Conflict note</dt><dd>Source records report conflicting interpretations.</dd></>
-                  )}
-                  <dt className="font-medium">Explanation</dt><dd>{record.explanation}</dd>
-                </dl>
-              </article>
-            ))}
-            {variant.evidence.gnomad && (
-              <article className="space-y-2 rounded-md border p-4 text-sm">
-                <h3 className="font-semibold">gnomAD frequency evidence</h3>
-                <dl className="grid grid-cols-1 gap-2 sm:grid-cols-[10rem_1fr]">
-                  <dt className="font-medium">Source</dt><dd>{variant.evidence.gnomad.source_name}</dd>
-                  <dt className="font-medium">Record ID</dt><dd>{variant.evidence.gnomad.record_id}</dd>
-                  <dt className="font-medium">Database version</dt><dd>{variant.evidence.gnomad.database_version}</dd>
-                  <dt className="font-medium">Global allele frequency</dt>
-                  <dd>{variant.evidence.gnomad.allele_frequency ?? "Not reported"}</dd>
-                  <dt className="font-medium">Explanation</dt><dd>{variant.evidence.gnomad.explanation}</dd>
-                </dl>
-              </article>
+            {variant.evidence.dataset_kind === "synthetic_sample" ? (
+              <>
+                <p className="rounded-md border border-primary/40 bg-primary/5 p-3 text-sm font-semibold">
+                  SAMPLE DATA, NOT REAL ANNOTATIONS
+                </p>
+                {variant.evidence.records.map((record) => (
+                  <article className="space-y-2 rounded-md border p-4" key={record.record_id}>
+                    <h3 className="font-semibold">Synthetic sample annotation</h3>
+                    <dl className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-[10rem_1fr]">
+                      <dt className="font-medium">Source</dt><dd>{record.source_name}</dd>
+                      <dt className="font-medium">Record ID</dt><dd>{record.record_id}</dd>
+                      <dt className="font-medium">Database version</dt><dd>{record.database_version}</dd>
+                      <dt className="font-medium">Synthetic example label</dt><dd>{record.clinical_significance_reported}</dd>
+                      <dt className="font-medium">Review status</dt><dd>{record.review_status}</dd>
+                      <dt className="font-medium">Explanation</dt><dd>{record.explanation}</dd>
+                    </dl>
+                  </article>
+                ))}
+              </>
+            ) : (
+              <>
+                {variant.evidence.clinvar.map((record) => (
+                  <article className="space-y-2 rounded-md border p-4" key={`${record.record_id}-${record.database_version}`}>
+                    <h3 className="font-semibold">ClinVar evidence</h3>
+                    <dl className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-[10rem_1fr]">
+                      <dt className="font-medium">Source</dt><dd>{record.source_name}</dd>
+                      <dt className="font-medium">Record ID</dt><dd>{record.record_id}</dd>
+                      <dt className="font-medium">Database version</dt><dd>{record.database_version}</dd>
+                      <dt className="font-medium">Verbatim source label</dt><dd>{record.clinical_significance_reported ?? "Not provided"}</dd>
+                      <dt className="font-medium">Review status</dt><dd>{record.review_status ?? "Not provided"}</dd>
+                      {record.conflicting && (
+                        <><dt className="font-medium">Conflict note</dt><dd>Source records report conflicting interpretations.</dd></>
+                      )}
+                      <dt className="font-medium">Explanation</dt><dd>{record.explanation}</dd>
+                    </dl>
+                  </article>
+                ))}
+                {variant.evidence.gnomad && (
+                  <article className="space-y-2 rounded-md border p-4 text-sm">
+                    <h3 className="font-semibold">gnomAD frequency evidence</h3>
+                    <dl className="grid grid-cols-1 gap-2 sm:grid-cols-[10rem_1fr]">
+                      <dt className="font-medium">Source</dt><dd>{variant.evidence.gnomad.source_name}</dd>
+                      <dt className="font-medium">Record ID</dt><dd>{variant.evidence.gnomad.record_id}</dd>
+                      <dt className="font-medium">Database version</dt><dd>{variant.evidence.gnomad.database_version}</dd>
+                      <dt className="font-medium">Global allele frequency</dt>
+                      <dd>{variant.evidence.gnomad.allele_frequency ?? "Not reported"}</dd>
+                      <dt className="font-medium">Explanation</dt><dd>{variant.evidence.gnomad.explanation}</dd>
+                    </dl>
+                  </article>
+                )}
+              </>
             )}
           </div>
         ) : (

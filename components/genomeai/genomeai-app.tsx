@@ -6,7 +6,11 @@ import { AlertTriangle, Dna } from "lucide-react"
 import { AnalysisDashboard } from "@/components/genomeai/analysis-dashboard"
 import { ErrorState } from "@/components/genomeai/error-state"
 import { LocalHistory } from "@/components/genomeai/local-history"
-import { UploadForm, type SelectedSource } from "@/components/genomeai/upload-form"
+import {
+  UploadForm,
+  type DemoFixture,
+  type SelectedSource,
+} from "@/components/genomeai/upload-form"
 import { Button } from "@/components/ui/button"
 import type {
   AnalysisError,
@@ -101,11 +105,35 @@ export function GenomeAIApp() {
     setSource(selectedSource)
   }
 
-  const loadDemo = async () => {
+  const loadDemo = async (fixture: DemoFixture) => {
     setLoadingDemo(true)
     setError(null)
+    setReferenceBuild("GRCh38")
+    const fixtures: Record<DemoFixture, { path: string; filename: string }> = {
+      matching: {
+        path: "/demo/sample-synthetic.vcf",
+        filename: "sample-synthetic.vcf",
+      },
+      unmatched: {
+        path: "/demo/sample-unmatched-synthetic.vcf",
+        filename: "sample-unmatched-synthetic.vcf",
+      },
+      multi_allelic: {
+        path: "/demo/sample-multiallelic-synthetic.vcf",
+        filename: "sample-multiallelic-synthetic.vcf",
+      },
+      malformed: {
+        path: "/demo/sample-malformed-synthetic.vcf",
+        filename: "sample-malformed-synthetic.vcf",
+      },
+      gzip: {
+        path: "/demo/sample-synthetic.vcf.gz",
+        filename: "sample-synthetic.vcf.gz",
+      },
+    }
+    const selectedFixture = fixtures[fixture]
     try {
-      const response = await fetch("/demo/sample-synthetic.vcf", { cache: "no-store" })
+      const response = await fetch(selectedFixture.path, { cache: "no-store" })
       if (!response.ok) {
         setError({
           error_code: "INVALID_REQUEST",
@@ -113,8 +141,8 @@ export function GenomeAIApp() {
         })
         return
       }
-      const sample = new File([await response.blob()], "sample-synthetic.vcf", {
-        type: "text/vcf",
+      const sample = new File([await response.blob()], selectedFixture.filename, {
+        type: selectedFixture.filename.endsWith(".gz") ? "application/gzip" : "text/vcf",
       })
       await selectFile(sample, "synthetic_sample")
     } catch {
@@ -136,6 +164,9 @@ export function GenomeAIApp() {
     const formData = new FormData()
     formData.append("file", file)
     formData.append("reference_build", referenceBuild)
+    if (source === "synthetic_sample") {
+      formData.append("annotation_dataset", "synthetic_sample")
+    }
     let jobId: string | null = null
     let accessToken: string | null = null
 
@@ -296,7 +327,7 @@ export function GenomeAIApp() {
           loadingDemo={loadingDemo}
           onAnalyze={() => void runAnalysis()}
           onConsentChange={setConsented}
-          onLoadDemo={() => void loadDemo()}
+          onLoadDemo={(fixture) => void loadDemo(fixture)}
           onReferenceBuildChange={(build) => {
             setReferenceBuild(build)
             setAnalysis(null)
@@ -321,7 +352,6 @@ export function GenomeAIApp() {
           <AnalysisDashboard
             analysis={analysis}
             onExportPdf={exportCurrentPdf}
-            syntheticSample={source === "synthetic_sample"}
           />
         )}
         {analysis && !isAnnotationAnalysis && (

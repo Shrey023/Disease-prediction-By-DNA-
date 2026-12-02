@@ -1,0 +1,7 @@
+##fileformat=VCFv4.2
+##reference=GRCh38
+##source=GenomeAI-synthetic-test-data
+##description=Synthetic test data only; not a real person's genome; coordinates are artificial and do not represent real GRCh38 loci.
+##contig=<ID=1,length=16>
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	SYNTHETIC_SAMPLE
+1	2	SYNTHVAR-MULTI-0001	C	T,G	.	PASS	.	GT	1/2

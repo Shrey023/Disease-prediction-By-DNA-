@@ -1,0 +1,3 @@
+build,chromosome,position,ref,alt,source_name,record_id,database_version,clinical_significance_reported,review_status,explanation,conflicting
+GRCh38,1,2,C,T,GenomeAI synthetic sample set,SYNTH-0001,synthetic-sample-1.0,Synthetic example label (not a real classification),Synthetic example; not reviewed,"Hand-written synthetic annotation used only to demonstrate coordinate matching.",false
+GRCh38,1,6,C,G,GenomeAI synthetic sample set,SYNTH-0002,synthetic-sample-1.0,Synthetic example label (not a real classification),Synthetic example; not reviewed,"Hand-written synthetic annotation used only to demonstrate coordinate matching.",false

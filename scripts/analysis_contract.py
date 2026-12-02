@@ -55,6 +55,17 @@ class ClinVarEvidence(StrictModel):
     conflicting: bool
 
 
+class SyntheticRecordEvidence(StrictModel):
+    source_name: Literal["GenomeAI synthetic sample set"]
+    record_id: str = Field(pattern=r"^SYNTH-\d{4}$")
+    database_version: str
+    clinical_significance_reported: Literal[
+        "Synthetic example label (not a real classification)"
+    ]
+    review_status: str
+    explanation: str
+
+
 class GnomadEvidence(StrictModel):
     source_name: Literal["gnomAD"]
     record_id: str
@@ -94,8 +105,40 @@ MLAssessment = Annotated[
 
 
 class AnnotationEvidence(StrictModel):
+    dataset_kind: Literal["configured_annotations"]
     clinvar: list[ClinVarEvidence] = Field(min_length=1)
     gnomad: GnomadEvidence | None
+
+
+class SyntheticAnnotationEvidence(StrictModel):
+    dataset_kind: Literal["synthetic_sample"]
+    records: list[SyntheticRecordEvidence] = Field(min_length=1)
+
+
+MatchEvidence = Annotated[
+    Union[AnnotationEvidence, SyntheticAnnotationEvidence],
+    Field(discriminator="dataset_kind"),
+]
+
+
+class ConfiguredAnnotationDataset(StrictModel):
+    kind: Literal["configured_annotations"]
+    source_name: Literal["Configured local annotation database"]
+    database_version: str | None
+    sample_notice: None
+
+
+class SyntheticSampleDataset(StrictModel):
+    kind: Literal["synthetic_sample"]
+    source_name: Literal["GenomeAI synthetic sample set"]
+    database_version: str
+    sample_notice: Literal["SAMPLE DATA, NOT REAL ANNOTATIONS"]
+
+
+AnnotationDataset = Annotated[
+    Union[ConfiguredAnnotationDataset, SyntheticSampleDataset],
+    Field(discriminator="kind"),
+]
 
 
 class MatchedVariant(StrictModel):
@@ -107,7 +150,7 @@ class MatchedVariant(StrictModel):
     filters: list[str]
     genotypes: list[SampleGenotype]
     match_status: Literal["matched"]
-    evidence: AnnotationEvidence
+    evidence: MatchEvidence
     ml_assessment: None
 
 
@@ -133,6 +176,7 @@ AnnotationVariant = Annotated[
 class AnnotationAnalysisSuccess(StrictModel):
     analysis_mode: Literal["annotation_database"]
     reference_build: Literal["GRCh37", "GRCh38"]
+    annotation_dataset: AnnotationDataset
     warnings: list[str]
     variants: list[AnnotationVariant]
     total_variants_analyzed: int = Field(ge=0)

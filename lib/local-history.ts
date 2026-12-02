@@ -14,6 +14,32 @@ export type HistoryEntry = {
   analysis: SuccessfulAnalysis
 }
 
+export const SAMPLE_DATA_WARNING = "SAMPLE DATA, NOT REAL ANNOTATIONS"
+
+export function getHistoryDatasetMetadata(analysis: SuccessfulAnalysis): {
+  datasetName: string
+  sampleDataWarning: string
+  isSampleData: boolean
+} {
+  if (analysis.analysis_mode !== "annotation_database") {
+    return {
+      datasetName: analysis.analysis_mode === "python_ml_demo" ? "Python ML demo" : "Heuristic fallback demo",
+      sampleDataWarning: "SYNTHETIC DEMO OUTPUT; not real data or findings.",
+      isSampleData: true,
+    }
+  }
+
+  const isSampleData = analysis.annotation_dataset.kind === "synthetic_sample"
+  return {
+    datasetName: analysis.annotation_dataset.source_name,
+    sampleDataWarning:
+      analysis.annotation_dataset.kind === "synthetic_sample"
+        ? analysis.annotation_dataset.sample_notice
+        : "Not applicable; this entry uses the configured annotation dataset.",
+    isSampleData,
+  }
+}
+
 const DATABASE_NAME = "genomeai-local-history"
 const DATABASE_VERSION = 1
 const STORE_NAME = "analyses"

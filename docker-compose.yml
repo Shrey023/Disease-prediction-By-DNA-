@@ -9,6 +9,8 @@ services:
       GENOMEAI_JOB_TEMP_DIR: /tmp/genomeai-jobs
       ANNOTATION_DB_GRCh37: /data/annotations/GRCh37/annotations.parquet
       ANNOTATION_DB_GRCh38: /data/annotations/GRCh38/annotations.parquet
+      SAMPLE_ANNOTATION_DB: /sample-data/annotations.parquet
+      SAMPLE_REFERENCE_FASTA: /sample-data/reference.fa
       ML_LOOKUP_DB_GRCh38: /data/annotations/GRCh38/annotations.parquet.ml.sqlite
       ML_LOOKUP_DB_GRCh37: /data/annotations/GRCh37/annotations.parquet.ml.sqlite
       GRCh37_REFERENCE_FASTA: /data/references/GRCh37.fa
@@ -17,6 +19,7 @@ services:
       VEP_COMMAND_JSON: "${VEP_COMMAND_JSON:-}"
     volumes:
       - ${GENOMEAI_DATA_DIR:-./data}:/data:ro
+      - ./Data/synthetic-sample:/sample-data:ro
       - ${VEP_INSTALL_DIR:-./data/vep-install}:/opt/ensembl-vep:ro
       - ${VEP_CACHE_DIR:-./data/vep-cache}:/home/genomeai/.vep:ro
     healthcheck:

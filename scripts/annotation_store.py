@@ -37,8 +37,12 @@ REFSEQ_URLS = {
     ),
 }
 KEY_COLUMNS = ("build", "chromosome", "position", "ref", "alt")
+ANNOTATION_SCHEMA_VERSION = 2
 OUTPUT_COLUMNS = (
     *KEY_COLUMNS,
+    "source_name",
+    "record_id",
+    "database_version",
     "clinvar_record_id",
     "clinvar_version",
     "clinical_significance_reported",
@@ -191,6 +195,9 @@ def _read_clinvar(
             significance = _alt_info_text(variant, "CLNSIG")
             review_status = _alt_info_text(variant, "CLNREVSTAT")
             record = {
+                "source_name": "ClinVar",
+                "record_id": _source_record_id(variant),
+                "database_version": CLINVAR_VERSION,
                 "clinvar_record_id": _source_record_id(variant),
                 "clinvar_version": CLINVAR_VERSION,
                 "clinical_significance_reported": significance,
@@ -417,15 +424,19 @@ def build_annotation_database(
     table = table.select(OUTPUT_COLUMNS)
     table = table.replace_schema_metadata(
         {
-            b"schema_version": b"1",
+            b"schema_version": str(ANNOTATION_SCHEMA_VERSION).encode("ascii"),
             b"reference_build": build.encode("ascii"),
             b"manifest_file": (output.name + ".manifest.json").encode("utf-8"),
+            b"dataset_kind": b"configured_annotations",
+            b"dataset_name": b"Configured local annotation database",
         }
     )
     pq.write_table(table, output, compression="zstd")
 
     manifest = {
-        "schema_version": 1,
+        "schema_version": ANNOTATION_SCHEMA_VERSION,
+        "dataset_kind": "configured_annotations",
+        "dataset_name": "Configured local annotation database",
         "generated_at": date.today().isoformat(),
         "reference_build": build,
         "gene_panel": sorted(panel),
@@ -544,6 +555,9 @@ class MLAnnotationLookup:
         )
         return [
             {
+                "source_name": "ClinVar",
+                "record_id": row["record_id"],
+                "database_version": row["database_version"],
                 "clinvar_record_id": row["record_id"],
                 "clinvar_version": row["database_version"],
                 "clinical_significance_reported": row["clinical_significance_reported"],
@@ -595,11 +609,29 @@ def read_annotation_database(
             raise AnnotationBuildError(
                 f"Annotation database build is {stored_build or 'unknown'}, not {expected_build}"
             )
-        table = pq.read_table(database_path, columns=list(OUTPUT_COLUMNS))
+        available_columns = set(pq.read_schema(database_path).names)
+        missing_key_columns = set(KEY_COLUMNS) - available_columns
+        if missing_key_columns:
+            raise AnnotationBuildError(
+                "Annotation Parquet is missing key columns: "
+                + ", ".join(sorted(missing_key_columns))
+            )
+        table = pq.read_table(
+            database_path,
+            columns=[column for column in OUTPUT_COLUMNS if column in available_columns],
+        )
     except (pa.ArrowException, OSError, ValueError) as error:
         raise AnnotationBuildError(f"Could not read annotation Parquet: {error}") from error
     result: dict[tuple[str, str, int, str, str], list[dict[str, Any]]] = defaultdict(list)
     for row in table.to_pylist():
+        if "source_name" not in row:
+            row["source_name"] = "ClinVar" if row.get("clinvar_record_id") else None
+        if "record_id" not in row:
+            row["record_id"] = row.get("clinvar_record_id")
+        if "database_version" not in row:
+            row["database_version"] = row.get("clinvar_version")
+        for column in OUTPUT_COLUMNS:
+            row.setdefault(column, None)
         if row["build"] != expected_build:
             continue
         key = (
@@ -611,3 +643,25 @@ def read_annotation_database(
         )
         result[key].append(row)
     return result
+
+
+def read_annotation_database_metadata(path: str | Path) -> dict[str, str | None]:
+    database_path = Path(path)
+    if not database_path.is_file():
+        raise FileNotFoundError(f"Annotation database not found: {database_path}")
+    try:
+        metadata = pq.read_schema(database_path).metadata or {}
+    except (pa.ArrowException, OSError) as error:
+        raise AnnotationBuildError(f"Could not read annotation Parquet metadata: {error}") from error
+
+    def decode(name: str) -> str | None:
+        value = metadata.get(name.encode("ascii"))
+        return value.decode("utf-8", errors="replace") if value is not None else None
+
+    return {
+        "dataset_kind": decode("dataset_kind") or "configured_annotations",
+        "dataset_name": decode("dataset_name") or "Configured local annotation database",
+        "dataset_version": decode("dataset_version"),
+        "source_name": decode("source_name"),
+        "reference_build": decode("reference_build"),
+    }

@@ -65,6 +65,7 @@ class AnalysisJob:
     filename: str
     directory: Path
     upload_path: Path
+    annotation_dataset: str
     state: str = "queued"
     stage: str = "validating"
     processed_variants: int = 0
@@ -185,6 +186,7 @@ class JobManager:
         upload_path: Path,
         filename: str,
         reference_build: str,
+        annotation_dataset: str = "configured_annotations",
     ) -> tuple[AnalysisJob, str]:
         job_id = str(uuid.uuid4())
         access_token = secrets.token_urlsafe(32)
@@ -195,6 +197,7 @@ class JobManager:
             filename=filename,
             directory=directory,
             upload_path=upload_path,
+            annotation_dataset=annotation_dataset,
         )
         with self._lock:
             if reservation not in self._submission_reservations:
@@ -214,8 +217,26 @@ class JobManager:
         logger.info("job_submitted", extra={"event": "job_submitted", "job_id": job_id})
         return job, access_token
 
-    def _paths_for_build(self, build: str) -> tuple[Path, Path | None]:
+    def _paths_for_build(
+        self,
+        build: str,
+        annotation_dataset: str = "configured_annotations",
+    ) -> tuple[Path, Path | None]:
         root = Path(__file__).resolve().parents[1]
+        if annotation_dataset == "synthetic_sample":
+            annotation_path = Path(
+                os.environ.get(
+                    "SAMPLE_ANNOTATION_DB",
+                    root / "Data" / "synthetic-sample" / "annotations.parquet",
+                )
+            )
+            reference_path = Path(
+                os.environ.get(
+                    "SAMPLE_REFERENCE_FASTA",
+                    root / "Data" / "synthetic-sample" / "reference.fa",
+                )
+            )
+            return annotation_path, reference_path
         annotation_path = Path(
             os.environ.get(
                 f"ANNOTATION_DB_{build}",
@@ -282,18 +303,26 @@ class JobManager:
             )
             if job.cancellation.is_set():
                 raise JobCancelled()
-            annotation_path, reference_path = self._paths_for_build(job.reference_build)
+            annotation_path, reference_path = self._paths_for_build(
+                job.reference_build,
+                job.annotation_dataset,
+            )
+            analyzer_options = {
+                "progress_callback": lambda stage, processed: self._report_progress(
+                    job_id,
+                    stage,
+                    processed,
+                ),
+                "cancellation_check": lambda: self._check_cancelled(job_id),
+            }
+            if job.annotation_dataset == "synthetic_sample":
+                analyzer_options["synthetic_sample"] = True
             response = self.analyzer(
                 prepared_path,
                 job.reference_build,
                 annotation_path,
                 reference_path,
-                progress_callback=lambda stage, processed: self._report_progress(
-                    job_id,
-                    stage,
-                    processed,
-                ),
-                cancellation_check=lambda: self._check_cancelled(job_id),
+                **analyzer_options,
             )
             validated = validate_analysis_response(response)
             if "error_code" in validated:

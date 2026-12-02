@@ -1,0 +1,7 @@
+##fileformat=VCFv4.2
+##reference=GRCh38
+##source=GenomeAI-synthetic-test-data
+##description=Synthetic test data only; not a real person's genome; malformed fixture with an invalid position.
+##contig=<ID=1,length=16>
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	SYNTHETIC_SAMPLE
+1	not-a-position	SYNTHVAR-MALFORMED-0001	C	T	.	PASS	.	GT	0/1

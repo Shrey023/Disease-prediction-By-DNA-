@@ -221,6 +221,7 @@ def create_app(job_manager: JobManager | None = None) -> FastAPI:
         request: Request,
         file: UploadFile | None = File(default=None),
         reference_build: str | None = Form(default=None),
+        annotation_dataset: str = Form(default="configured_annotations"),
         jobs: JobManager = Depends(get_manager),
     ) -> JSONResponse:
         if file is None:
@@ -228,6 +229,15 @@ def create_app(job_manager: JobManager | None = None) -> FastAPI:
         if reference_build not in {"GRCh37", "GRCh38"}:
             await file.close()
             return _analysis_error("INVALID_GENOME_BUILD", "Select GRCh37 or GRCh38.")
+        if annotation_dataset not in {"configured_annotations", "synthetic_sample"}:
+            await file.close()
+            return _analysis_error("INVALID_REQUEST", "The requested annotation set is not supported.")
+        if annotation_dataset == "synthetic_sample" and reference_build != "GRCh38":
+            await file.close()
+            return _analysis_error(
+                "INVALID_GENOME_BUILD",
+                "The synthetic sample uses the GRCh38 API selector; its coordinates are artificial.",
+            )
 
         try:
             file_type = validate_filename(file.filename)
@@ -259,6 +269,7 @@ def create_app(job_manager: JobManager | None = None) -> FastAPI:
                 upload_path=upload_path,
                 filename="upload.vcf.gz" if file_type == "gzip" else "upload.vcf",
                 reference_build=reference_build,
+                annotation_dataset=annotation_dataset,
             )
             submitted = True
         except UploadValidationError as error:

@@ -1,0 +1,37 @@
+{
+  "schema_version": 2,
+  "dataset_kind": "synthetic_sample",
+  "dataset_name": "GenomeAI synthetic sample set",
+  "dataset_version": "synthetic-sample-1.0",
+  "created_date": "2026-12-01",
+  "license": "Hand-written synthetic test records authored for this project; no third-party records or real genomic data are included.",
+  "record_count": 2,
+  "reference_build_selector": "GRCh38",
+  "coordinate_notice": "All coordinates and reference bases are artificial; they do not represent real GRCh38 loci.",
+  "inputs": [
+    {
+      "source": "GenomeAI synthetic sample set",
+      "local_file": "annotations.csv",
+      "version": "synthetic-sample-1.0",
+      "created_date": "2026-12-01",
+      "license": "Hand-written synthetic test records authored for this project; no third-party records or real genomic data are included.",
+      "sha256": "f096556a9cebf49e9955c60fed89048599ff94fca7ba450490fbd5d18adf72ef"
+    },
+    {
+      "source": "Synthetic mini-reference authored for this sample set",
+      "local_file": "reference.fa",
+      "version": "synthetic-sample-1.0",
+      "created_date": "2026-12-01",
+      "license": "Hand-written synthetic test records authored for this project; no third-party records or real genomic data are included.",
+      "sha256": "d99e7ad242fa7f2e7c532ef48bdcf0d83b66db8e2fb53655b684c05ea7f27e97"
+    }
+  ],
+  "output": {
+    "file": "annotations.parquet",
+    "sha256": "032b49ac6104e17dc8346dbc8516da7b5de54dbcd4b3788f61fa652cbebb57d0"
+  },
+  "limitations": [
+    "This is fabricated test data, not a person's genome or a real annotation source.",
+    "Synthetic labels are not clinical classifications and must not be interpreted as disease evidence."
+  ]
+}

@@ -71,6 +71,12 @@ def _analyzer(
     return {
         "analysis_mode": "annotation_database",
         "reference_build": build,
+        "annotation_dataset": {
+            "kind": "configured_annotations",
+            "source_name": "Configured local annotation database",
+            "database_version": None,
+            "sample_notice": None,
+        },
         "warnings": [],
         "variants": variants,
         "total_variants_analyzed": len(variants),
@@ -107,7 +113,10 @@ def _submit(client: TestClient, content: bytes, filename: str = "sample.vcf"):
     return client.post(
         "/jobs",
         files={"file": (filename, content, "application/octet-stream")},
-        data={"reference_build": "GRCh38"},
+        data={
+            "reference_build": "GRCh38",
+            "annotation_dataset": "configured_annotations",
+        },
     )
 
 
@@ -165,6 +174,54 @@ def test_job_contract_lifecycle_and_delete(tmp_path: Path) -> None:
         )
         assert missing.status_code == 401
         assert missing.json()["error_code"] == "INVALID_REQUEST"
+
+
+def test_synthetic_sample_job_returns_fake_source_banner(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from scripts.build_synthetic_sample_database import build_synthetic_sample_database
+
+    sample_dir = Path(__file__).resolve().parents[1] / "Data" / "synthetic-sample"
+    database_path = tmp_path / "synthetic.parquet"
+    build_synthetic_sample_database(output_path=database_path)
+    monkeypatch.setenv("SAMPLE_ANNOTATION_DB", str(database_path))
+    monkeypatch.setenv("SAMPLE_REFERENCE_FASTA", str(sample_dir / "reference.fa"))
+    manager = JobManager(temp_root=tmp_path)
+    sample_vcf = (
+        Path(__file__).resolve().parents[1]
+        / "public"
+        / "demo"
+        / "sample-synthetic.vcf"
+    )
+    with TestClient(create_app(manager)) as client:
+        response = client.post(
+            "/jobs",
+            files={
+                "file": (
+                    "sample-synthetic.vcf",
+                    sample_vcf.read_bytes(),
+                    "text/vcf",
+                )
+            },
+            data={
+                "reference_build": "GRCh38",
+                "annotation_dataset": "synthetic_sample",
+            },
+        )
+        assert response.status_code == 202
+        accepted = validate_job_response(response.json(), "accepted")
+        status = _wait_for_terminal_status(client, accepted["job_id"], accepted["access_token"])
+        assert status["state"] == "completed"
+        result_response = client.get(
+            f"/jobs/{accepted['job_id']}/result",
+            headers=_job_headers(accepted["access_token"]),
+        )
+        assert result_response.status_code == 200
+        result = validate_analysis_response(result_response.json())
+        assert result["annotation_dataset"]["kind"] == "synthetic_sample"
+        assert result["annotation_dataset"]["sample_notice"] == "SAMPLE DATA, NOT REAL ANNOTATIONS"
+        assert result["variants"][0]["evidence"]["records"][0]["record_id"] == "SYNTH-0001"
 
 
 def test_evaluation_endpoint_only_serves_an_existing_run(

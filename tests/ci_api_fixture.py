@@ -12,6 +12,12 @@ from scripts.vcf_parser import VCFParseError, VCFReader
 FIXTURE_VCF_RESPONSE = {
     "analysis_mode": "annotation_database",
     "reference_build": "GRCh38",
+    "annotation_dataset": {
+        "kind": "configured_annotations",
+        "source_name": "Configured local annotation database",
+        "database_version": None,
+        "sample_notice": None,
+    },
     "warnings": [],
     "variants": [
         {

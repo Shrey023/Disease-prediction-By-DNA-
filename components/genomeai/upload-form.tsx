@@ -4,9 +4,10 @@ import { useRef, useState } from "react"
 import { FileText, FlaskConical, Upload } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import type { GenomeBuild } from "@/lib/analysis-response"
-import { formatMebibytes } from "@/lib/file-validation"
+import { formatFileSize } from "@/lib/file-validation"
 
 export type SelectedSource = "uploaded_file" | "synthetic_sample"
+export type DemoFixture = "matching" | "unmatched" | "multi_allelic" | "malformed" | "gzip"
 
 export function UploadForm({
   file,
@@ -31,7 +32,7 @@ export function UploadForm({
   onReferenceBuildChange: (build: GenomeBuild) => void
   onConsentChange: (consented: boolean) => void
   onAnalyze: () => void
-  onLoadDemo: () => void
+  onLoadDemo: (fixture: DemoFixture) => void
 }) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [dragging, setDragging] = useState(false)
@@ -57,7 +58,7 @@ export function UploadForm({
           <label className="text-sm font-medium" htmlFor="reference-build">Reference build</label>
           <select
             className="min-h-11 w-full rounded-md border border-input bg-background px-3 text-sm"
-            disabled={busy}
+            disabled={busy || source === "synthetic_sample"}
             id="reference-build"
             onChange={(event) => {
               const build = event.target.value
@@ -69,7 +70,9 @@ export function UploadForm({
             <option value="GRCh37">GRCh37</option>
           </select>
           <p className="text-xs text-muted-foreground">
-            Header/build conflicts are reported as warnings; analysis follows this selection.
+            {source === "synthetic_sample"
+              ? "The sample uses GRCh38 only as an API selector; its coordinates are artificial, not real GRCh38 loci."
+              : "Header/build conflicts are reported as warnings; analysis follows this selection."}
           </p>
         </div>
         <div className="rounded-md border border-primary/30 bg-primary/5 p-3 text-sm">
@@ -108,7 +111,7 @@ export function UploadForm({
         </p>
         {file && (
           <p className="mt-1 text-sm text-muted-foreground">
-            {formatMebibytes(file.size)}
+            {formatFileSize(file.size)}
             {source === "synthetic_sample" && " · synthetic sample"}
           </p>
         )}
@@ -139,11 +142,33 @@ export function UploadForm({
           >
             Browse files
           </Button>
-          <Button disabled={busy || loadingDemo} onClick={onLoadDemo} type="button" variant="secondary">
+          <Button disabled={busy || loadingDemo} onClick={() => onLoadDemo("matching")} type="button" variant="secondary">
             <FlaskConical aria-hidden="true" />
             {loadingDemo ? "Loading sample..." : "Try synthetic sample"}
           </Button>
         </div>
+        <details className="mx-auto mt-4 max-w-2xl rounded-md border p-3 text-left">
+          <summary className="cursor-pointer text-sm font-medium">
+            More synthetic test fixtures
+          </summary>
+          <p className="mt-2 text-xs text-muted-foreground">
+            These use the same explicitly selected sample annotation set; ordinary uploads never fall back to it.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button disabled={busy || loadingDemo} onClick={() => onLoadDemo("unmatched")} type="button" variant="outline">
+              Unmatched variants
+            </Button>
+            <Button disabled={busy || loadingDemo} onClick={() => onLoadDemo("multi_allelic")} type="button" variant="outline">
+              Multi-allelic split
+            </Button>
+            <Button disabled={busy || loadingDemo} onClick={() => onLoadDemo("malformed")} type="button" variant="outline">
+              Malformed VCF
+            </Button>
+            <Button disabled={busy || loadingDemo} onClick={() => onLoadDemo("gzip")} type="button" variant="outline">
+              Gzipped VCF
+            </Button>
+          </div>
+        </details>
       </div>
 
       <div className="space-y-4 rounded-md border p-4">

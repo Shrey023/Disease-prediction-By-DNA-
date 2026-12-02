@@ -119,6 +119,9 @@ export async function validateUploadFile(
   return null
 }
 
-export function formatMebibytes(bytes: number): string {
+export function formatFileSize(bytes: number): string {
+  if (bytes < 1024 * 1024) {
+    return `${(bytes / 1024).toFixed(2)} KiB`
+  }
   return `${(bytes / (1024 * 1024)).toFixed(2)} MiB`
 }

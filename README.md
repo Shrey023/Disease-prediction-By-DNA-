@@ -12,7 +12,7 @@ GenomeAI is a **research and education prototype, not for clinical use**. It doe
 - Displays source-reported ClinVar labels and review status verbatim, flags conflicting ClinVar records, and optionally shows global gnomAD exome allele frequency.
 - Unmatched variants are described as **not in the local annotation set**, not as benign or low risk.
 - Phase 3 defines an unmatched-only GRCh38 research score. A score is shown only when the local model artifact and VEP configuration are available, and never for a ClinVar match. See the [Model Card](./MODEL_CARD.md) for the recorded evaluation status and limitations.
-- No genomic datasets or annotation databases are included in this repository. The user must download approved source files and build the local database before database analysis can run.
+- A tiny, hand-written synthetic annotation database and mini-reference are bundled for the offline demo only. Real ClinVar/gnomAD annotations and a real-data model are not bundled; real annotation analysis still requires the approved data downloads and build steps below.
 - FASTQ, BAM, and FASTA are not supported as uploads. FASTQ/BAM would require alignment and variant calling; an ordinary SNV/indel VCF does not represent the HTT CAG repeat expansion. APOE variants are risk factors, not deterministic disease calls.
 
 The legacy synthetic Python model and heuristic fallback are isolated demo code only. The API does not fall back to either demo when the annotation database is unavailable.
@@ -20,7 +20,16 @@ The legacy synthetic Python model and heuristic fallback are isolated demo code 
 ## Frontend workflow
 
 - Choose `.vcf` or `.vcf.gz`, select GRCh37/GRCh38, and acknowledge the processing notice before starting any analysis. The browser and API enforce extension, encoding, gzip, 50 MiB compressed, 250 MiB decompressed, 100:1 gzip expansion-ratio, and 1 MiB per-line limits.
-- **Try synthetic sample** loads [`public/demo/sample-synthetic.vcf`](./public/demo/sample-synthetic.vcf), a small artificial VCF clearly marked as synthetic. Real-data training/evaluation has not been run. The synthetic VCF is analyzed against the configured local sample annotation set if available; this repository does not bundle ClinVar/gnomAD data, so without prepared local data the API returns a typed unavailable-data error. It does not show invented annotations or metrics.
+- **Try synthetic sample** loads [`public/demo/sample-synthetic.vcf`](./public/demo/sample-synthetic.vcf) and explicitly selects the bundled `GenomeAI synthetic sample set`; ordinary uploads never fall back to it. Its artificial coordinates use GRCh38 only as the API selector and do not represent real GRCh38 loci. The UI, API response, evidence drawer, and PDF show **SAMPLE DATA, NOT REAL ANNOTATIONS**. No real genes or disease claims are attached, and the sample label is explicitly not a real classification.
+- The upload form's **More synthetic test fixtures** controls load unmatched, multi-allelic, malformed, and gzipped matching files through the same submission path. Every VCF header marks its contents as synthetic test data, not a real person's genome.
+- Rebuild the bundled sample database without downloading any external data:
+
+  ```powershell
+  py -3.10 scripts/build_synthetic_sample_database.py
+  ```
+
+  This reads `Data/synthetic-sample/annotations.csv` and the artificial `reference.fa`, then writes `annotations.parquet` and its manifest. The generated Parquet is included for offline use. The sample dataset is not a substitute for real annotations.
+  On Linux, run `python3 scripts/build_synthetic_sample_database.py`.
 - Results show source evidence separately from unmatched-only research prototype scores. SHAP contributions are identified as describing the underlying classifier before Platt calibration, not as additive explanations of the calibrated probability.
 - The Model and Methods page reads `evaluation.json` from the mounted GRCh38 model directory. With no saved report it displays **No evaluation run yet**. The current evaluator report stores aggregate ROC-AUC/PR-AUC, calibration points, and a confusion matrix, but does not store ROC/precision-recall curve coordinates; the page does not fabricate those curves.
 - Browser history is kept in IndexedDB on this device and contains analysis results/settings only, never the source VCF or per-job access token. It is not encrypted or synced. JSON, CSV, and PDF exports are generated in the browser. **Delete all my data** clears saved history and the current in-memory selection/results; history actions are disabled while a job is active.
@@ -38,7 +47,7 @@ py -3.10 -m venv .venv
 Copy-Item .env.example .env.local
 ```
 
-Set the `GRCh37_REFERENCE_FASTA`, `GRCh38_REFERENCE_FASTA`, and `ANNOTATION_DB_GRCh37` / `ANNOTATION_DB_GRCh38` paths in `.env.local` for the data you have prepared. If dependencies were installed into `.venv`, set `PYTHON_BIN=.\.venv\Scripts\python.exe`; otherwise leave it blank. `PYTHON_BIN` is retained for the isolated demo CLI; the analysis API now runs as FastAPI.
+Run `py -3.10 scripts/build_synthetic_sample_database.py` to reproduce the bundled sample Parquet and manifest. Set the `GRCh37_REFERENCE_FASTA`, `GRCh38_REFERENCE_FASTA`, and `ANNOTATION_DB_GRCh37` / `ANNOTATION_DB_GRCh38` paths in `.env.local` only when you have prepared real annotation data. `SAMPLE_ANNOTATION_DB` and `SAMPLE_REFERENCE_FASTA` point to the bundled synthetic files by default and are used only by the demo button. If dependencies were installed into `.venv`, set `PYTHON_BIN=.\.venv\Scripts\python.exe`; otherwise leave it blank. `PYTHON_BIN` is retained for the isolated demo CLI; the analysis API now runs as FastAPI.
 
 Start the API in PowerShell terminal 1:
 
@@ -67,7 +76,7 @@ Copy-Item .env.example .env
 docker compose up --build
 ```
 
-Open `http://localhost:3000`. Stop the services with `docker compose down`; this does not remove your host data. The Docker build context excludes local genomic inputs, reference files, annotation databases, model artifacts, and environment files. Compose mounts the data and VEP directories read-only; none of those datasets or caches are copied into either image.
+Open `http://localhost:3000`. Stop the services with `docker compose down`; this does not remove your host data. The Docker build context excludes local genomic inputs, reference files, annotation databases, model artifacts, and environment files. Compose mounts the data, the small synthetic sample directory, and VEP directories read-only; none of those datasets or caches are copied into either image.
 
 ## Download and build data
 
@@ -97,7 +106,7 @@ Playwright starts Next.js on port 3100 and uses a mocked job response with the s
 - `lib/analysis-response.ts`: Zod validation against the canonical JSON Schema.
 - `scripts/vcf_parser.py`: streaming VCFv4 parser with multiallelic splitting and GT parsing.
 - `scripts/variant_normalization.py`: reference-backed trim and left alignment.
-- `scripts/annotation_store.py`: local ClinVar/gnomAD Parquet builder and reader.
+- `scripts/annotation_store.py`: local annotation Parquet builder/reader, including legacy Parquet compatibility and generic source identity fields.
 - `scripts/vcf_annotation_analyzer.py`: annotation API entry point.
 - `scripts/dna_variant_analyzer.py`: legacy synthetic ML demo, not used for API annotations.
 - `schemas/analysis_response.schema.json`: canonical response schema.

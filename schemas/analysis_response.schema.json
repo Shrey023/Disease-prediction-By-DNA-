@@ -108,6 +108,28 @@
         "conflicting": { "type": "boolean" }
       }
     },
+    "SyntheticRecordEvidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_name",
+        "record_id",
+        "database_version",
+        "clinical_significance_reported",
+        "review_status",
+        "explanation"
+      ],
+      "properties": {
+        "source_name": { "const": "GenomeAI synthetic sample set" },
+        "record_id": { "type": "string", "pattern": "^SYNTH-\\d{4}$" },
+        "database_version": { "type": "string" },
+        "clinical_significance_reported": {
+          "const": "Synthetic example label (not a real classification)"
+        },
+        "review_status": { "type": "string" },
+        "explanation": { "type": "string" }
+      }
+    },
     "GnomadEvidence": {
       "type": "object",
       "additionalProperties": false,
@@ -181,8 +203,9 @@
     "AnnotationEvidence": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["clinvar", "gnomad"],
+      "required": ["dataset_kind", "clinvar", "gnomad"],
       "properties": {
+        "dataset_kind": { "const": "configured_annotations" },
         "clinvar": {
           "type": "array",
           "minItems": 1,
@@ -194,6 +217,47 @@
             { "type": "null" }
           ]
         }
+      }
+    },
+    "SyntheticAnnotationEvidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["dataset_kind", "records"],
+      "properties": {
+        "dataset_kind": { "const": "synthetic_sample" },
+        "records": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/SyntheticRecordEvidence" }
+        }
+      }
+    },
+    "AnnotationDataset": {
+      "oneOf": [
+        { "$ref": "#/$defs/ConfiguredAnnotationDataset" },
+        { "$ref": "#/$defs/SyntheticSampleDataset" }
+      ]
+    },
+    "ConfiguredAnnotationDataset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "source_name", "database_version", "sample_notice"],
+      "properties": {
+        "kind": { "const": "configured_annotations" },
+        "source_name": { "const": "Configured local annotation database" },
+        "database_version": { "type": ["string", "null"] },
+        "sample_notice": { "type": "null" }
+      }
+    },
+    "SyntheticSampleDataset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "source_name", "database_version", "sample_notice"],
+      "properties": {
+        "kind": { "const": "synthetic_sample" },
+        "source_name": { "const": "GenomeAI synthetic sample set" },
+        "database_version": { "type": "string" },
+        "sample_notice": { "const": "SAMPLE DATA, NOT REAL ANNOTATIONS" }
       }
     },
     "VariantBase": {
@@ -230,7 +294,12 @@
           "required": ["evidence", "ml_assessment"],
           "properties": {
             "match_status": { "const": "matched" },
-            "evidence": { "$ref": "#/$defs/AnnotationEvidence" },
+            "evidence": {
+              "oneOf": [
+                { "$ref": "#/$defs/AnnotationEvidence" },
+                { "$ref": "#/$defs/SyntheticAnnotationEvidence" }
+              ]
+            },
             "ml_assessment": { "type": "null" }
           }
         }
@@ -269,6 +338,7 @@
       "required": [
         "analysis_mode",
         "reference_build",
+        "annotation_dataset",
         "warnings",
         "variants",
         "total_variants_analyzed",
@@ -277,6 +347,7 @@
       "properties": {
         "analysis_mode": { "const": "annotation_database" },
         "reference_build": { "$ref": "#/$defs/GenomeBuild" },
+        "annotation_dataset": { "$ref": "#/$defs/AnnotationDataset" },
         "warnings": { "type": "array", "items": { "type": "string" } },
         "variants": { "type": "array", "items": { "$ref": "#/$defs/AnnotationVariant" } },
         "total_variants_analyzed": { "type": "integer", "minimum": 0 },

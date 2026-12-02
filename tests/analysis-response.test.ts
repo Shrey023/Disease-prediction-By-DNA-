@@ -3,17 +3,22 @@ import {
   analysisErrorSchema,
   annotationAnalysisSuccessSchema,
   clinVarEvidenceSchema,
+  configuredAnnotationDatasetSchema,
   demoAnalysisSuccessSchema,
   demoVariantSchema,
   gnomadEvidenceSchema,
   jobAcceptedSchema,
   analysisErrorCodeSchema,
+  annotationDatasetSchema,
   matchedVariantSchema,
   mlFeatureContributionSchema,
   scoredMlAssessmentSchema,
   unscoredMlAssessmentSchema,
   parseAnalysisResponse,
   sampleGenotypeSchema,
+  syntheticAnnotationEvidenceSchema,
+  syntheticRecordEvidenceSchema,
+  syntheticSampleDatasetSchema,
   unmatchedVariantSchema,
 } from "../lib/analysis-response"
 import { describe, expect, it } from "vitest"
@@ -51,6 +56,7 @@ const matched = {
   match_status: "matched",
   ml_assessment: null,
   evidence: {
+    dataset_kind: "configured_annotations",
     clinvar: [
       {
         source_name: "ClinVar",
@@ -75,6 +81,12 @@ const matched = {
 const annotationResponse = {
   analysis_mode: "annotation_database",
   reference_build: "GRCh38",
+  annotation_dataset: {
+    kind: "configured_annotations",
+    source_name: "Configured local annotation database",
+    database_version: null,
+    sample_notice: null,
+  },
   warnings: [],
   variants: [matched, unmatched],
   total_variants_analyzed: 2,
@@ -88,6 +100,10 @@ describe("analysis response contract", () => {
       ["DemoAnalysisSuccess", demoAnalysisSuccessSchema.shape],
       ["SampleGenotype", sampleGenotypeSchema.shape],
       ["ClinVarEvidence", clinVarEvidenceSchema.shape],
+      ["SyntheticRecordEvidence", syntheticRecordEvidenceSchema.shape],
+      ["SyntheticAnnotationEvidence", syntheticAnnotationEvidenceSchema.shape],
+      ["ConfiguredAnnotationDataset", configuredAnnotationDatasetSchema.shape],
+      ["SyntheticSampleDataset", syntheticSampleDatasetSchema.shape],
       ["GnomadEvidence", gnomadEvidenceSchema.shape],
       ["MLFeatureContribution", mlFeatureContributionSchema.shape],
       ["ScoredMLAssessment", scoredMlAssessmentSchema.shape],
@@ -143,6 +159,47 @@ describe("analysis response contract", () => {
         expect(fieldSchema.isOptional(), `${definitionName}.${fieldName}`).toBe(!required.has(fieldName))
       }
     }
+  })
+
+  it("accepts a clearly synthetic evidence branch and exact dataset banner", () => {
+    const syntheticRecord = {
+      source_name: "GenomeAI synthetic sample set",
+      record_id: "SYNTH-0001",
+      database_version: "synthetic-sample-1.0",
+      clinical_significance_reported: "Synthetic example label (not a real classification)",
+      review_status: "Synthetic example; not reviewed",
+      explanation: "Hand-written synthetic annotation for testing only.",
+    }
+    const syntheticResponse = {
+      ...annotationResponse,
+      annotation_dataset: {
+        kind: "synthetic_sample",
+        source_name: "GenomeAI synthetic sample set",
+        database_version: "synthetic-sample-1.0",
+        sample_notice: "SAMPLE DATA, NOT REAL ANNOTATIONS",
+      },
+      variants: [{
+        ...matched,
+        evidence: {
+          dataset_kind: "synthetic_sample",
+          records: [syntheticRecord],
+        },
+      }, unmatched],
+    }
+    expect(() => parseAnalysisResponse(syntheticResponse)).not.toThrow()
+    expect(() => parseAnalysisResponse({
+      ...syntheticResponse,
+      variants: [{
+        ...syntheticResponse.variants[0],
+        evidence: {
+          dataset_kind: "synthetic_sample",
+          records: [{
+            ...syntheticRecord,
+            source_name: "ClinVar",
+          }],
+        },
+      }, unmatched],
+    })).toThrow()
   })
 
   it("accepts matched, unmatched, demo, and typed error responses", () => {

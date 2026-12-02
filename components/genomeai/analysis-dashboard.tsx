@@ -22,11 +22,9 @@ function countByChromosome(variants: AnnotationVariant[]) {
 
 export function AnalysisDashboard({
   analysis,
-  syntheticSample,
   onExportPdf,
 }: {
   analysis: AnnotationAnalysisSuccess
-  syntheticSample: boolean
   onExportPdf: () => void
 }) {
   const [selectedVariant, setSelectedVariant] = useState<AnnotationVariant | null>(null)
@@ -52,7 +50,13 @@ export function AnalysisDashboard({
       <Alert>
         <AlertDescription>
           <strong>Research and education prototype, not for clinical use.</strong>{" "}
-          {syntheticSample && "Synthetic sample records are artificial and do not represent a real person."}{" "}
+          {analysis.annotation_dataset.kind === "synthetic_sample" && (
+            <>
+              <strong>{analysis.annotation_dataset.sample_notice}</strong>{" "}
+              {analysis.annotation_dataset.source_name} {analysis.annotation_dataset.database_version}.{" "}
+              These records and coordinates are artificial and do not represent a real person or real GRCh38 loci.{" "}
+            </>
+          )}
           Unmatched variants are not classified as benign and a missing match does not rule out a condition.
         </AlertDescription>
       </Alert>

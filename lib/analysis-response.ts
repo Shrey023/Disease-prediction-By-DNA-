@@ -52,6 +52,19 @@ export const clinVarEvidenceSchema = z
   })
   .strict()
 
+export const syntheticRecordEvidenceSchema = z
+  .object({
+    source_name: z.literal("GenomeAI synthetic sample set"),
+    record_id: z.string().regex(/^SYNTH-\d{4}$/),
+    database_version: z.string(),
+    clinical_significance_reported: z.literal(
+      "Synthetic example label (not a real classification)",
+    ),
+    review_status: z.string(),
+    explanation: z.string(),
+  })
+  .strict()
+
 export const gnomadEvidenceSchema = z
   .object({
     source_name: z.literal("gnomAD"),
@@ -99,10 +112,46 @@ export const mlAssessmentSchema = z.discriminatedUnion("status", [
 
 export const annotationEvidenceSchema = z
   .object({
+    dataset_kind: z.literal("configured_annotations"),
     clinvar: z.array(clinVarEvidenceSchema).min(1),
     gnomad: gnomadEvidenceSchema.nullable(),
   })
   .strict()
+
+export const syntheticAnnotationEvidenceSchema = z
+  .object({
+    dataset_kind: z.literal("synthetic_sample"),
+    records: z.array(syntheticRecordEvidenceSchema).min(1),
+  })
+  .strict()
+
+export const matchEvidenceSchema = z.discriminatedUnion("dataset_kind", [
+  annotationEvidenceSchema,
+  syntheticAnnotationEvidenceSchema,
+])
+
+export const configuredAnnotationDatasetSchema = z
+  .object({
+    kind: z.literal("configured_annotations"),
+    source_name: z.literal("Configured local annotation database"),
+    database_version: z.string().nullable(),
+    sample_notice: z.null(),
+  })
+  .strict()
+
+export const syntheticSampleDatasetSchema = z
+  .object({
+    kind: z.literal("synthetic_sample"),
+    source_name: z.literal("GenomeAI synthetic sample set"),
+    database_version: z.string(),
+    sample_notice: z.literal("SAMPLE DATA, NOT REAL ANNOTATIONS"),
+  })
+  .strict()
+
+export const annotationDatasetSchema = z.discriminatedUnion("kind", [
+  configuredAnnotationDatasetSchema,
+  syntheticSampleDatasetSchema,
+])
 
 const annotationVariantBaseSchema = z.object({
   variant_id: z.string(),
@@ -117,7 +166,7 @@ const annotationVariantBaseSchema = z.object({
 export const matchedVariantSchema = annotationVariantBaseSchema
   .extend({
     match_status: z.literal("matched"),
-    evidence: annotationEvidenceSchema,
+    evidence: matchEvidenceSchema,
     ml_assessment: z.null(),
   })
   .strict()
@@ -139,6 +188,7 @@ export const annotationAnalysisSuccessSchema = z
   .object({
     analysis_mode: z.literal("annotation_database"),
     reference_build: genomeBuildSchema,
+    annotation_dataset: annotationDatasetSchema,
     warnings: z.array(z.string()),
     variants: z.array(annotationVariantSchema),
     total_variants_analyzed: z.number().int().min(0),
@@ -209,12 +259,16 @@ export type DemoVariant = z.infer<typeof demoVariantSchema>
 export type AnalysisVariant = DemoVariant
 export type SampleGenotype = z.infer<typeof sampleGenotypeSchema>
 export type ClinVarEvidence = z.infer<typeof clinVarEvidenceSchema>
+export type SyntheticRecordEvidence = z.infer<typeof syntheticRecordEvidenceSchema>
 export type GnomadEvidence = z.infer<typeof gnomadEvidenceSchema>
 export type MLFeatureContribution = z.infer<typeof mlFeatureContributionSchema>
 export type ScoredMLAssessment = z.infer<typeof scoredMlAssessmentSchema>
 export type UnscoredMLAssessment = z.infer<typeof unscoredMlAssessmentSchema>
 export type MLAssessment = z.infer<typeof mlAssessmentSchema>
 export type AnnotationEvidence = z.infer<typeof annotationEvidenceSchema>
+export type SyntheticAnnotationEvidence = z.infer<typeof syntheticAnnotationEvidenceSchema>
+export type MatchEvidence = z.infer<typeof matchEvidenceSchema>
+export type AnnotationDataset = z.infer<typeof annotationDatasetSchema>
 export type MatchedVariant = z.infer<typeof matchedVariantSchema>
 export type UnmatchedVariant = z.infer<typeof unmatchedVariantSchema>
 export type AnnotationVariant = z.infer<typeof annotationVariantSchema>
